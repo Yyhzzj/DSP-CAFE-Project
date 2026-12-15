@@ -1,6 +1,6 @@
-# 公共接口设计 · 第三阶段
+# 公共接口设计 · 第四阶段
 
-本阶段实现数据模块，模型、损失和评价仍为设计约定。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
+数据模块、[公共训练循环及基础评价](training_smoke.md)已完成小规模验证。正式模型工厂、FFT Loss 与频段指标仍为设计约定。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
 
 | 任务 | coords | prediction 与 target | 必须随样本保留 |
 |---|---|---|---|
@@ -30,6 +30,8 @@
 
 ## 模型模块
 
+第四阶段仅提供 TinyMLP 与 OfficialCafeAdapter 两个训练测试入口，`prepare(config)` 返回 Trainer、coords 和 target。正式五模型的以下接口待实现。
+
 `build_model(name, config, input_dim, output_dim) -> torch.nn.Module`。name 取 `mlp`、`rff`、`rff_chebyshev`、`cafe`、`cafe_plus`。config 为模型参数字典，维度由显式参数决定，一维 (1,1)，二维 (2,3)。未知名称、冲突维度和未支持参数应明确报错。初始化在固定随机种子之后，框架负责将模型和数据移到相同设备，默认 float32。
 
 - `prediction = model(coords)` 保留点数、顺序和设备。上游 CAFE_Net 在适配层输入处增加 batch=1，输出处仅 squeeze(0)，保留单点或单通道维。设置 in_features 和 out_features，不直接沿用默认值处理一维。
@@ -50,6 +52,8 @@
 后续验收先比较无权频谱差的模平方总和与空间残差平方总和，再同时除以相同的标量总数，结果应与 MSE 在浮点容差内相等。覆盖奇偶长度、非方形和多通道。频率权重、组合系数、权重归一化与容差 TODO，本轮没有实现损失。
 
 ## 评价模块
+
+本阶段由 Trainer 绑定任务信息并调用 `evaluate(prediction, target, *, task_type, normalize=False, reference_peak=None)`。图像须按输入量程显式传入 normalize。额外返回 train_mse、exact_match 和 psnr_reason。
 
 `metrics = evaluate(prediction, target)` 使用基础扁平形状，返回 Python 字典，数值转为 float，不保留计算图。任务、归一化方式、grid_shape 或采样率由框架在创建评价器时绑定。先检查输入形状、有限性和量程元数据。
 

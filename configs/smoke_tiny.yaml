@@ -1,0 +1,26 @@
+# Smoke test only. These values are not formal experiment settings.
+experiment:
+  kind: smoke
+  experiment_name: tiny_check
+  seed: 42
+  output_dir: results/smoke
+  task_type: image
+model:
+  name: tiny_mlp
+  input_dim: 2
+  output_dim: 3
+  hidden_features: 16
+data:
+  data_path: null
+  grid_shape: [8, 12]
+  normalize: true
+training:
+  num_steps: 5
+  learning_rate: 0.01
+  optimizer: adam
+  weight_decay: 0.0
+  scheduler: cosine
+  grad_clip: 1.0
+  log_interval: 2
+device:
+  device: auto
