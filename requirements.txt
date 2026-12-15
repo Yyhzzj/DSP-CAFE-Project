@@ -1,0 +1,8 @@
+# TODO 待确认团队环境和兼容版本后再启用安装项。
+# 官方未提供版本清单。以下为图像拟合入口和相关模块的直接导入依赖。
+# torch
+# torchvision
+# numpy
+# scipy
+# Pillow
+# 其他任务及 YAML 解析依赖待确认，详见 docs/environment.md。

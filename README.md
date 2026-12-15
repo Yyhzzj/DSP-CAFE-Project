@@ -1,0 +1,53 @@
+# DSP-CAFE-Project
+
+五人协作复现《Content-Aware Frequency Encoding for Implicit Neural Representations with Fourier-Chebyshev Features》，研究引入 FFT 频域损失后，图像拟合质量和各频段误差如何变化。当前仅完成第一阶段工程准备，训练与评价待实现。
+
+## 研究目标与技术路线
+
+1. 固定[官方 CAFE](https://github.com/JunboKe0619/CAFE) 版本，核对数据预处理、坐标和模型行为。
+2. 用小样本检查坐标与像素对应关系，打通公共训练流程，复现二维基线。
+3. 通过一维信号核验频谱指标。固定数据、初始化和训练预算后，对照基线评估 FFT Loss。
+
+## 五人分工
+
+成员 | 职责 | 开发分支 | experiments/ 子目录
+---|---|---|---
+蔡雨含 | 公共训练框架、数据接口、项目集成 | feature/trainer | A_integration
+曾洢娜 | 五种模型实现及官方一致性核验 | feature/models | B_model_tests
+王添悦 | 二维图像拟合与论文复现 | exp/image-fitting | C_image_fitting
+郭旭娇 | FFT Loss 与频域优化 | feature/fft-loss | D_fft_optimization
+何宣仪 | 一维频率实验、频谱分析和评价指标 | feature/frequency-metrics | E_frequency_analysis
+
+## 项目目录
+
+- third_party/CAFE/ 存放官方子模块，版本和许可见[核验记录](docs/official_code_version.md)。
+- configs/ 存放配置模板和 experiments/ 下的实验配置。data/ 存放本地数据。
+- datasets.py、train.py 为待实现的公共模块。models/、losses/、metrics/ 分别负责模型、损失和评价。
+- experiments/ 按上表分工。results/ 保存实验输出。
+- docs/ 保存环境、接口及实验协议。scripts/ 提供检查工具，tests/ 说明测试计划，.github/ 保存协作模板。
+
+## 获取官方代码与环境配置
+
+将占位地址替换为团队私有仓库地址。已有克隆可直接在根目录执行最后一行。
+
+```sh
+git clone --recurse-submodules <项目仓库地址>
+cd DSP-CAFE-Project
+git submodule update --init --recursive
+```
+
+选择已有 Python 解释器，参照[环境记录](docs/environment.md)核对依赖。requirements.txt 暂为调查清单。下列检查无需训练，项目检查只依赖标准库和 Git。
+
+```sh
+python scripts/check_environment.py
+python scripts/check_project.py
+```
+
+## GitHub 协作
+
+先建 Issue，在个人分支开发，通过 PR 审查后合入 main。遵循[提交规范](CONTRIBUTING.md)，公共接口变动先更新[接口草案](docs/interface_spec.md)。
+
+## 数据、实验运行与结果保存
+
+原始数据放在 data/raw/，处理结果放在 data/processed/，共享来源见[数据说明](data/README.md)。正式图片和超参数待确认。
+实验运行命令待实现。先复制 configs/template.yaml 到 configs/experiments/，按[实验协议](docs/experiment_protocol.md)记录配置、版本和指标。每次新建 results/<experiment_id>/，只提交经检查的轻量结果，详见[保存规则](results/README.md)。

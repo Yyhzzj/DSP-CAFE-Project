@@ -1,0 +1,24 @@
+# TODO 所有空值待确认，暂不可用于训练
+experiment:
+  name:
+  task:
+  seed:
+data:
+  image_path:
+  image_id:
+  image_size:
+model:
+  name:
+  params:
+training:
+  optimizer:
+  learning_rate:
+  iterations:
+loss:
+  name:
+  params:
+evaluation:
+  metrics:
+output:
+  root:
+  save_checkpoint:
