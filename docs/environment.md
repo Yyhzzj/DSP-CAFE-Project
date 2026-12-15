@@ -1,28 +1,75 @@
-# 开发环境实测
+# CAFE 独立开发环境
 
-2026-12-15，Windows PowerShell。当前终端未激活 Python，直接运行下列五条 python 命令均因找不到命令而失败。改用已有解释器的完整路径逐条复测。未安装或升级软件，团队正式环境待确认。
+本项目使用独立环境 cafe_dsp。用 conda env list 查看环境。若已有按路径创建的环境，请用 conda activate 后接实际路径激活，无需重建。在编辑器中选择下方 sys.executable 输出的解释器。
 
-```sh
-python --version
-python -m pip --version
-python -c "import torch; print(torch.__version__); print(torch.cuda.is_available())"
-python -c "import torch; print(torch.version.cuda)"
-python -c "import torch; print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
-nvidia-smi
-git --version
+## 日常使用
+
+在支持 Conda 的 PowerShell 中进入仓库根目录，执行以下命令。先检查解释器路径，若与目标环境不符就停止。
+
+```powershell
+conda activate cafe_dsp
+python -c "import sys; print(sys.executable)"
+python -m pip check
+python scripts/check_environment.py
+python scripts/check_project.py
 ```
 
-环境 | Python | pip | torch | CUDA 可用 | 构建 CUDA | 设备
----|---|---|---|---|---|---
-3dgs | 3.10.21 | 26.2.1 | 2.7.1+cu128 | True | 12.8 | NVIDIA GeForce RTX 4060 Laptop GPU
-机器学习课程 Conda | 3.14.7 | 26.2.1 | 2.14.1+cpu | False | None | CPU
-本机 Python313 | 3.13.3 | 25.0.1 | 2.6.0+cpu | False | None | CPU
-数字信号处理课程 Conda | 3.14.7 | 26.2.1 | 未安装 | 未取得 | 未取得 | 未取得
+未激活时，可使用 conda run -p "环境实际路径" python 运行上述检查。
 
-数字信号处理环境三次导入均报 ModuleNotFoundError。nvidia-smi 显示驱动 576.88、驱动支持 CUDA 12.9，查询显存总量为 8188 MiB。Git 为 2.55.0.windows.5。
+## 首次创建
 
-## 依赖核验
+仅在目标环境不存在时执行。先运行 `conda env list` 并核对名称和路径。若已有同名环境或目标目录，请停下核对，避免覆盖。Windows x64 下在项目根目录执行，保留 [environment.yml](../environment.yml) 和 [requirements.txt](../requirements.txt) 的相对位置。
 
-上游 README.MD 指明 PyTorch，未发现 requirements 或环境清单。检查 Demo_imagefitting.py、model.py、utils.py 得到 torch、torchvision、NumPy、SciPy 和 Pillow。其他脚本另见 matplotlib、cv2、tqdm、pandas、skimage、mcubes、torch.func 等导入，具体任务依赖及兼容版本待确认。
+```powershell
+conda env create --name cafe_dsp --file environment.yml
+conda activate cafe_dsp
+```
 
-本次检查使用 D:\conda_envs\3dgs\python.exe。pip list 另见 torchvision 0.22.1+cu128、torchaudio 2.7.1+cu128、NumPy 2.2.6、SciPy 1.15.3、Pillow 12.3.0、opencv-python 5.0.0.93、tqdm 4.70.1。图像拟合相关第三方库导入通过。未运行上游训练或验证全部任务。
+本机首次安装分两步完成。下面给出等效分步方式，与上面的 YAML 创建方式二选一。Conda 提供 Python 和 pip，pip 从 PyPI 和 PyTorch 官方 cu124 索引安装依赖。两个 PyTorch 包的版本后缀固定为 `+cu124`。如果下载失败，请保留错误信息并停止。
+
+```powershell
+conda create --name cafe_dsp --no-default-packages --copy python=3.11.18 pip=26.2.2
+conda activate cafe_dsp
+python -I -m pip --isolated install --timeout 120 -r requirements.txt
+```
+
+## 依赖范围
+
+核对官方 CAFE 提交 `e4bfb3309f81f7400a6dc18f8e38d464867c9fba`。README.MD 说明使用 PyTorch，未指定库版本。以下版本来自本机，requirements.txt 固定直接依赖，传递依赖由 pip 解析。
+
+| 入口 | 导入依赖（省略标准库） |
+|---|---|
+| model.py | torch、numpy |
+| utils.py | torch、torchvision.transforms、PIL（Pillow）、scipy.io、numpy |
+| Demo_imagefitting.py | torch、numpy、PIL、本地 model 和 utils |
+| 项目工具 | PyYAML 读取配置，pytest 用于测试 |
+
+本环境覆盖二维图像拟合，未为 3D、NeRF 或其他示例额外安装专用包。
+
+## 2026-12-15 本机验证
+
+| 项目 | 实测结果 |
+|---|---|
+| 系统与解释器 | Windows x64，Python 3.11.18，pip 26.2.2 |
+| PyTorch / torchvision | 2.6.0+cu124 / 0.21.0+cu124 |
+| CUDA | PyTorch 构建版本 12.4，torch.cuda.is_available() 为 True，GPU 张量求和通过 |
+| GPU | NVIDIA GeForce RTX 4060 Laptop GPU，8188 MiB，驱动 576.88 |
+| 数值和图像 | NumPy 2.4.6，SciPy 1.17.1，Pillow 13.0.0 |
+| 配置和测试 | PyYAML 6.0.5，pytest 9.2.0 |
+
+已核对上述包的导入路径均位于新环境。PyYAML 能解析 environment.yml 和 configs/template.yaml。pip check 未发现依赖冲突，requirements.txt 离线试算显示全部满足。实际环境分步创建，未用 YAML 重建第二个环境。项目结构检查通过，model、utils、Demo_imagefitting 均从官方子模块导入。
+
+### 官方 GPU 单步检查
+
+在仓库根目录运行，输出保存到唯一的临时目录。使用官方自带样例，仅检查环境与执行流程，不指定正式实验图片、分辨率、学习率或训练步数。
+
+```powershell
+$out = Join-Path $env:TEMP ("cafe-smoke-" + [guid]::NewGuid().ToString("N"))
+python -E -s -B third_party/CAFE/Demo_imagefitting.py --data_dir third_party/CAFE/data/04.png --img_size 32 --total_steps 1 --steps_til_summary 1 --save_dir $out
+```
+
+实测完成前向、反向和优化器更新，退出码为 0，输出 PNG 重新读取为 32×32 RGB。模型有 224439 个可训练参数。首次前向日志为 Loss 0.145051、PSNR 14.4054 dB，记录于参数更新前，随机初始化会影响数值。此检查不评价收敛效果。
+
+## 历史参考
+
+旧记录中的 `3dgs` 使用 Python 3.10.21、PyTorch 2.7.1+cu128、torchvision 0.22.1+cu128 和 CUDA 12.8 构建。该环境仅供历史对照，CAFE 的安装与验证均使用独立环境。

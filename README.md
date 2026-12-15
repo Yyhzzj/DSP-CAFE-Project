@@ -36,7 +36,7 @@ cd DSP-CAFE-Project
 git submodule update --init --recursive
 ```
 
-选择已有 Python 解释器，参照[环境记录](docs/environment.md)核对依赖。requirements.txt 暂为调查清单。下列检查无需训练，项目检查只依赖标准库和 Git。
+使用独立 Conda 环境 `cafe_dsp`。首次创建请参照[环境配置与验证](docs/environment.md)，[environment.yml](environment.yml) 引用 [requirements.txt](requirements.txt) 安装依赖。按名称创建后执行 `conda activate cafe_dsp` 后运行下列检查。
 
 ```sh
 python scripts/check_environment.py

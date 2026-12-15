@@ -1,0 +1,9 @@
+# Run from the project root.
+name: cafe_dsp
+channels:
+  - defaults
+dependencies:
+  - python=3.11.18
+  - pip=26.2.2
+  - pip:
+      - -r requirements.txt
