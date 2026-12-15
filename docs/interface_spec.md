@@ -1,6 +1,6 @@
-# 公共接口设计 · 第二阶段
+# 公共接口设计 · 第三阶段
 
-本文约定下一阶段的实现和验收方式。公共函数尚未实现。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
+本阶段实现数据模块，模型、损失和评价仍为设计约定。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
 
 | 任务 | coords | prediction 与 target | 必须随样本保留 |
 |---|---|---|---|
@@ -11,7 +11,7 @@
 
 除特别注明，返回 torch.float32 Tensor。创建函数默认 device="cpu"，允许显式传入 torch.device 或设备字符串。展平、恢复只做布局转换，保留 dtype、设备、梯度和数值。N、H、W 为正整数。非法尺寸或不匹配形状抛 ValueError，不从点数推断方形边长。
 
-| 建议签名 | 返回值与约束 |
+| 数据函数签名 | 返回值与约束 |
 |---|---|
 | `load_image(path, *, size=None, normalize=True, device="cpu")` | path 为 str 或 Path。返回 `(image,grid_shape)`，image 为 RGB [3,H,W]。普通 8 位图用 PIL 转 RGB。size=None 保留尺寸，指定 (H,W) 时先对 PIL 图像做双线性 Resize，记录插值及抗锯齿设置。ToTensor 后为 [0,1]，normalize=True 时为 2p−1。复核常规 Demo 时显式提供方形尺寸。MAT 暂不支持 |
 | `make_1d_coordinates(n, sample_rate_hz, *, t0_s=0.0, device="cpu")` | 返回 `(coords,time_s)`，均 [N,1]、同设备。coords 为 float32，按样本序号在 [-1,1] 等距含端点。time_s 为 float64，值为 t0_s+i/sample_rate_hz 秒，i=0…N−1。采样率须有限且为正，起点有限 |
@@ -20,6 +20,13 @@
 | `restore_image(pixels, grid_shape)` | 输入 [H*W,C] 和 (H,W)，先 reshape 为 HWC，再转 CHW，返回 [C,H,W]。不自动裁剪或反归一化。非连续输入也应支持 |
 
 一维真实时间间隔为 1/fs，DFT 频率间隔为 fs/N，不能将模型坐标步长当作秒。默认保留原信号幅值，无固定数值界限，若缩放须记录可逆变换。二维训练目标默认 [-1,1]。预测为有限实数，不强制限制到目标范围。
+
+### 输入校验与边界行为
+
+- size 与 grid_shape 接受两个正整数构成的元组或列表（便于读取 YAML）。返回的 grid_shape 总是处理后的实际 (H,W) 元组，原文件尺寸另由调用方记录。缩放使用 PIL 双线性插值，按 PIL 规则抗锯齿。灰度复制到 RGB 三通道，RGBA 舍弃 alpha，不做背景合成。
+- 采样率单位为 Hz（每秒采样点数），t0_s 单位为秒。n=1 时返回坐标 -1 和起点 t0_s。非法采样率、起点或点数抛 ValueError，数值参数不接受布尔值。
+- 空间尺寸、通道数和点数均不得为零。形状不符抛 ValueError，布局转换传入非 Tensor 抛 TypeError。调用方负责保留正确的 H、W，单凭点数不能识别高宽互换。
+- 不支持 .mat，抛 ValueError。保留文件系统、Pillow 解码和 PyTorch 设备异常，不自动切换设备。
 
 ## 模型模块
 
@@ -52,4 +59,4 @@
 
 ## 数据层验收条件
 
-使用 [3×3 和 3×4 样例](../experiments/A_integration/verify_official.py)对照上游，逐点比较并检查 restore 与 flatten 互逆。另测灰度及 RGBA 转 RGB、单点轴、非连续张量、非法尺寸、物理时间间隔和 CPU/CUDA 一致性。这些是未来公共实现的测试要求。
+用[官方一致性脚本](../experiments/A_integration/verify_datasets.py)对照正方形和两个方向的矩形，逐点比较并检查 restore 与 flatten 互逆。[单元测试](../tests/test_datasets.py)另测灰度及 RGBA 转 RGB、单点轴、非连续张量、非法尺寸、物理时间间隔和 CPU/CUDA 一致性。

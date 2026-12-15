@@ -1,4 +1,18 @@
-# A · 官方接口核验
+# A · 数据与官方接口核验
+
+## 第三阶段 · 公共数据模块
+
+在仓库根目录使用 cafe_dsp，先运行单元测试，再运行[对照脚本](verify_datasets.py)。下列命令适用于 PowerShell，最后一行只在需要更新记录时使用。
+
+```powershell
+python -B -m unittest discover -s tests -v
+python -I -B experiments/A_integration/verify_datasets.py
+python -I -B experiments/A_integration/verify_datasets.py | Tee-Object -FilePath experiments/A_integration/datasets_verification.txt
+```
+
+本次 13 项单元测试通过，含 CUDA 对照，跳过 0 项。CPU 集成验证退出码为 0，[原始输出](datasets_verification.txt)包含 5 条 PASS。3×3 使用官方 utils.ImageFitting，3×4 与 4×3 复用下述提取方式读取全分辨率数据类的有序表。33 个点的坐标和 RGB 均与上游完全一致，恢复 CHW 逐元素一致。4×3 显式缩放到 3×3 与官方结果一致。另以 8 Hz、9 个点核验物理时间从 0.25 秒到 1.25 秒，间隔为 0.125 秒。
+
+## 第二阶段 · 官方接口
 
 蔡雨含负责公共训练框架、数据接口和集成。开发分支为 `feature/trainer`。
 

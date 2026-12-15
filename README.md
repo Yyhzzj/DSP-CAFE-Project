@@ -1,6 +1,6 @@
 # DSP-CAFE-Project
 
-五人协作复现《Content-Aware Frequency Encoding for Implicit Neural Representations with Fourier-Chebyshev Features》，研究引入 FFT 频域损失后，图像拟合质量和各频段误差如何变化。当前仅完成第一阶段工程准备，训练与评价待实现。
+五人协作复现《Content-Aware Frequency Encoding for Implicit Neural Representations with Fourier-Chebyshev Features》，研究引入 FFT 频域损失后，图像拟合质量和各频段误差如何变化。已完成官方源码核验与公共数据模块，训练与评价待实现。
 
 ## 研究目标与技术路线
 
@@ -22,9 +22,9 @@
 
 - third_party/CAFE/ 存放官方子模块，版本和许可见[核验记录](docs/official_code_version.md)。
 - configs/ 存放配置模板和 experiments/ 下的实验配置。data/ 存放本地数据。
-- datasets.py、train.py 为待实现的公共模块。models/、losses/、metrics/ 分别负责模型、损失和评价。
+- [datasets.py](datasets.py) 提供图像读取、坐标生成和布局转换，train.py 为待实现的训练入口。models/、losses/、metrics/ 分别负责模型、损失和评价。
 - experiments/ 按上表分工。results/ 保存实验输出。
-- docs/ 保存环境、接口及实验协议。scripts/ 提供检查工具，tests/ 说明测试计划，.github/ 保存协作模板。
+- docs/ 保存环境、接口及实验协议。scripts/ 提供检查工具，[tests/](tests/README.md) 包含数据模块单元测试，.github/ 保存协作模板。
 
 ## 获取官方代码与环境配置
 

@@ -1,0 +1,8 @@
+CAFE e4bfb3309f81f7400a6dc18f8e38d464867c9fba torch 2.6.0+cu124 device=cpu
+Normalize image, please Denormalize image when showing image and calculating psnr metrix.
+PASS 3x3 utils.ImageFitting: 9 coordinates and RGB rows exact, CHW restored exactly
+PASS 3x4 full-resolution data definitions: 12 coordinates and RGB rows exact, CHW restored exactly
+PASS 4x3 full-resolution data definitions: 12 coordinates and RGB rows exact, CHW restored exactly
+Normalize image, please Denormalize image when showing image and calculating psnr metrix.
+PASS 4x3 -> 3x3 resize matches utils.img2tensor exactly
+PASS 1D n=9 fs=8 Hz, t=0.25..1.25 s, dt=0.125 s, model=-1..1
