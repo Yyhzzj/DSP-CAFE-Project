@@ -2,6 +2,7 @@
 
 import csv
 import json
+import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -115,6 +116,12 @@ class HandoffTests(unittest.TestCase):
             self.assertEqual(row[key], "")
         state = torch.load(path / "last_model.pth", weights_only=True)
         trainer.model.load_state_dict(state["model"])
+        self.assertEqual(state["step"], summary["final"]["step"])
+        self.assertEqual(nn.functional.mse_loss(trainer.model(x), y).item(),
+                         summary["final"]["train_mse"])
+        state = torch.load(path / "best_model.pth", weights_only=True)
+        trainer.model.load_state_dict(state["model"])
+        self.assertEqual(state["step"], summary["best"]["step"])
         pred = trainer.model(x).detach()
         for name, values in [("reconstruction", pred / 2 + 0.5), ("residual", (pred - y).abs() / 2)]:
             with Image.open(path / f"{name}.png") as image:
@@ -122,6 +129,78 @@ class HandoffTests(unittest.TestCase):
                 for k, color in enumerate(values):
                     expected = tuple((color.clamp(0, 1) * 255).round().int().tolist())
                     self.assertEqual(image.getpixel((k % 4, k // 4)), expected)
+
+    def test_csv_excludes_exact_match(self):
+        trainer, x, y = prepare(self.cfg)
+        history = trainer.fit(x, y)
+        with (trainer.output_dir / "metrics.csv").open() as stream:
+            reader = csv.DictReader(stream)
+            self.assertNotIn("exact_match", reader.fieldnames)
+            self.assertIn("psnr_reason", reader.fieldnames)
+            self.assertEqual([float(r["psnr"]) for r in reader], [r["psnr"] for r in history])
+
+    def test_images_use_best_when_last_is_worse(self):
+        self.cfg["training"].update(optimizer="sgd", learning_rate=6.0,
+                                    scheduler=None, grad_clip=None)
+        for checkpoint in (True, False):
+            with self.subTest(checkpoint=checkpoint):
+                self.cfg["output"]["save_checkpoint"] = checkpoint
+                trainer, x, y = prepare(self.cfg)
+                with torch.no_grad():
+                    for p in trainer.model.parameters():
+                        p.zero_()
+                # The initial prediction is zero. Overshooting makes both last images white.
+                history = trainer.fit(x, torch.ones_like(y))
+                self.assertGreater(history[0]["psnr"], history[-1]["psnr"])
+                path = trainer.output_dir
+                self.assertEqual((path / "best_model.pth").exists(), checkpoint)
+                for name in ("reconstruction.png", "residual.png"):
+                    with Image.open(path / name) as image:
+                        self.assertEqual(image.getextrema(), ((128, 128),) * 3)
+
+    def test_zero_mse_strict_summary(self):
+        for task, peak in (("image", None), ("signal", 2.0), ("signal", None)):
+            with self.subTest(task=task, peak=peak):
+                if task == "signal":
+                    self.cfg["experiment"]["task_type"] = task
+                    self.cfg["data"] = {"data_id": "sine", "n": 13, "sample_rate_hz": 16}
+                    self.cfg["model"].update(input_dim=1, output_dim=1)
+                self.cfg["evaluation"]["reference_peak"] = peak
+                trainer, x, y = prepare(self.cfg)
+                with torch.no_grad():
+                    for p in trainer.model.parameters():
+                        p.zero_()
+                history = trainer.fit(x, torch.zeros_like(y))
+                has_peak = task == "image" or peak is not None
+                raw = (trainer.output_dir / "summary.json").read_text()
+                summary = json.loads(raw, parse_constant=self.fail)
+                for row in history:
+                    self.assertEqual(row["psnr"], math.inf if has_peak else None)
+                for key in ("best", "final"):
+                    row = summary[key]
+                    self.assertEqual(row["mse"], 0)
+                    self.assertIsNone(row["psnr"])
+                    self.assertEqual(row["psnr_reason"],
+                                     "mse_zero" if has_peak else "no_reference_peak")
+
+    def test_interrupted_exact_match_summary(self):
+        trainer, x, _ = prepare(self.cfg)
+        with torch.no_grad():
+            target = trainer.model(x)
+
+        def interrupt(module, inputs):
+            if module.training:
+                raise KeyboardInterrupt()
+
+        trainer.model.register_forward_pre_hook(interrupt)
+        with self.assertRaises(KeyboardInterrupt):
+            trainer.fit(x, target)
+        raw = (trainer.output_dir / "summary.json").read_text()
+        summary = json.loads(raw, parse_constant=self.fail)
+        self.assertEqual(summary["status"], "interrupted")
+        for key in ("best", "last_logged"):
+            self.assertIsNone(summary[key]["psnr"])
+            self.assertEqual(summary[key]["psnr_reason"], "mse_zero")
 
     def test_objective_is_independent_of_train_mse(self):
         trainer, x, y = prepare(self.cfg)

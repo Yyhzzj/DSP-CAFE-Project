@@ -51,10 +51,10 @@ step=0 为初始评价，不更新。每次训练切回 train 模式，清梯度
 |---|---|
 | config.yaml | 应用命令行覆盖与自动选卡后的配置，可重新传入入口 |
 | environment.json | 实际设备、请求设备、GPU、软件及 CUDA 构建版本、Git 提交与运行前工作区状态、子模块提交、模型类和参数量 |
-| metrics.csv | step、loss、train_mse、mse、psnr、psnr_reason、exact_match、learning_rate、elapsed_time，每次评价刷新。loss 直接调用当前 criterion，频段指标留空 |
-| summary.json | run_id、状态、实际更新数、种子、模型及数据标识、损失、参数量、Git 版本与清洁状态、耗时、selection、best 与 final。精确匹配的无穷 PSNR 以 null 和 exact_match=true 表达 |
+| metrics.csv | step、loss、train_mse、mse、psnr、psnr_reason、learning_rate、elapsed_time，每次评价刷新。loss 直接调用当前 criterion，频段指标留空 |
+| summary.json | run_id、状态、实际更新数、种子、模型及数据标识、损失、参数量、Git 版本与清洁状态、耗时、selection、best 与 final。有参考峰值且 MSE 为零时，PSNR 在计算和 CSV 中为正无穷，汇总写入 `psnr=null` 和 `psnr_reason="mse_zero"`。信号缺少参考峰值时仍记录 `no_reference_peak` |
 | best_model.pth / last_model.pth | 模型、优化器及调度器状态，step、seed、metrics 和 model_config，先写临时文件再替换 |
-| reconstruction.png / residual.png | 使用末步预测，显示规则见[结果说明](../results/README.md) |
+| reconstruction.png / residual.png | 使用与 best_model.pth 同一评价点的预测，显示规则见[结果说明](../results/README.md) |
 
 适用于本阶段的两个内置配置，使用可信的本地 checkpoint 做末步推理：
 

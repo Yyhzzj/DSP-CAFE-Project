@@ -39,7 +39,7 @@ def _write_json(path: Path, data: dict) -> None:
 
 
 def save_images(path: Path, prediction: Tensor, target: Tensor, data: dict) -> None:
-    """Visualize final predictions and RGB absolute error in unit-range coordinates."""
+    """Visualize predictions and RGB absolute error in unit-range coordinates."""
     if data["normalize"]:
         prediction, target = prediction / 2 + 0.5, target / 2 + 0.5
     for name, pixels in (("reconstruction", prediction), ("residual", (prediction - target).abs())):
@@ -50,7 +50,7 @@ def save_images(path: Path, prediction: Tensor, target: Tensor, data: dict) -> N
 
 def _json_row(row: dict) -> dict:
     if row.get("psnr") == math.inf:
-        return {**row, "psnr": None, "psnr_reason": "exact_match"}
+        return {**row, "psnr": None, "psnr_reason": "mse_zero"}
     return row
 
 
@@ -173,6 +173,7 @@ class Trainer:
         steps = self.options["num_steps"]
         history = []
         best = None
+        best_prediction = None
         completed = 0
         elapsed = 0.0
 
@@ -200,10 +201,11 @@ class Trainer:
                     elapsed += now() - start
                     row = dict(step=step, **metrics, learning_rate=lr, elapsed_time=elapsed)
                     history.append(row)
+                    csv_row = {k: v for k, v in row.items() if k != "exact_match"}
                     if step == 0:
-                        writer = csv.DictWriter(stream, fieldnames=list(row))
+                        writer = csv.DictWriter(stream, fieldnames=list(csv_row))
                         writer.writeheader()
-                    writer.writerow(row)
+                    writer.writerow(csv_row)
                     stream.flush()
                     if best is None or (
                         row["psnr"] > best["psnr"] if self.task == "image"
@@ -211,11 +213,14 @@ class Trainer:
                     ):
                         self._save(path / "best_model.pth", row)
                         best = row
+                        if self.task == "image" and self.output["save_images"]:
+                            # Snapshot the same evaluation even when checkpoint writes are disabled.
+                            best_prediction = prediction.detach().clone()
                     start = now()
 
             self._save(path / "last_model.pth", history[-1])
-            if self.task == "image" and self.output["save_images"]:
-                save_images(path, prediction, target, self.data)
+            if best_prediction is not None:
+                save_images(path, best_prediction, target, self.data)
             summary.update(status="completed", final=_json_row(history[-1]))
         except (Exception, KeyboardInterrupt) as error:
             summary.update(

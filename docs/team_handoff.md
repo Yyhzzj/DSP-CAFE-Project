@@ -10,7 +10,7 @@
 | 入口分支直接选择模型和 MSE | build_model、build_loss，未注册项报错 | 五模型、FFT Loss 及等价性 |
 | 基础评价位于训练循环文件 | metrics.evaluate 独立，loss 单独计算，频段空值 | 频带边界、单位和聚合 |
 | 日志、汇总命名和 run_id 不统一 | metrics.csv、summary.json，标识含数据 ID 和唯一后缀 | 历史目录原样保留 |
-| 无图像输出 | 末步重建、逐通道绝对误差，裁剪只用于显示 | 正式对照图与分析 |
+| 无图像输出 | 最佳模型重建、逐通道绝对误差，裁剪只用于显示 | 正式对照图与分析 |
 | 仅在已有环境运行 | 从 YAML 独立重建验证，见[环境记录](environment.md) | 其他成员设备实测 |
 
 ## 首次获取和分支
@@ -47,7 +47,7 @@ python scripts/check_environment.py
 
 ### 王添悦 · exp/image-fitting
 
-负责二维图像拟合、论文复现、模型对照与消融实验。阅读[数据说明](../data/README.md)、[源码核验](official_implementation_analysis.md)及[结果说明](../results/README.md)。在 experiments/C_image_fitting/、configs/experiments/ 工作。先用人工图像与两个 smoke 配置检查输出；正式对照等待图片授权和 ID、五模型及预算确认。使用 train.py 配置入口，不另写模型、Trainer 或指标。补测矩形图片、末步重建与评价量程，确认配对条件一致。
+负责二维图像拟合、论文复现、模型对照与消融实验。阅读[数据说明](../data/README.md)、[源码核验](official_implementation_analysis.md)及[结果说明](../results/README.md)。在 experiments/C_image_fitting/、configs/experiments/ 工作。先用人工图像与两个 smoke 配置检查输出；正式对照等待图片授权和 ID、五模型及预算确认。使用 train.py 配置入口，不另写模型、Trainer 或指标。补测矩形图片、最佳模型重建与评价量程，确认配对条件一致。
 
 ### 郭旭娇 · feature/fft-loss
 

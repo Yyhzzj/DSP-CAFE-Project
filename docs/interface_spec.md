@@ -53,11 +53,11 @@
 
 ## 评价模块
 
-统一入口位于 [metrics/__init__.py](../metrics/__init__.py)。Trainer 绑定任务信息并调用 `evaluate(prediction, target, *, task_type, normalize=False, reference_peak=None)`。图像须按输入量程显式传入 normalize。额外返回 train_mse、exact_match 和 psnr_reason。日志 loss 为同一权重下实际优化目标的独立计算值，不能直接用 train_mse 代填。
+统一入口位于 [metrics/__init__.py](../metrics/__init__.py)。Trainer 绑定任务信息并调用 `evaluate(prediction, target, *, task_type, normalize=False, reference_peak=None)`。图像须按输入量程显式传入 normalize。额外返回 train_mse、exact_match 和 psnr_reason。exact_match 仅供诊断，不写入 metrics.csv。日志 loss 为同一权重下实际优化目标的独立计算值，不能直接用 train_mse 代填。
 
 `metrics = evaluate(prediction, target)` 使用基础扁平形状，返回 Python 字典，数值转为 float，不保留计算图。任务、归一化方式、grid_shape 或采样率由框架在创建评价器时绑定。先检查输入形状、有限性和量程元数据。
 
-- 二维图像：统一转至单位峰值量程。默认训练量程下两者各做 p/2+0.5，已在单位量程时不重复转换。预测不裁剪、不量化。mse 为整图所有 RGB 标量的均方误差，psnr 为 −10 log10(mse) dB。精确匹配返回正无穷，严格 JSON 用 null 并记录 exact_match=true。训练量程的 MSE 单独标记 train_mse，默认等于 4×mse。
+- 二维图像：统一转至单位峰值量程。默认训练量程下两者各做 p/2+0.5，已在单位量程时不重复转换。预测不裁剪、不量化。mse 为整图所有 RGB 标量的均方误差，psnr 为 −10 log10(mse) dB。MSE 为零时返回正无穷，不加 epsilon。summary.json 中对应的 `psnr` 为 null，`psnr_reason` 为 `mse_zero`。有参考峰值的一维信号沿用该规则。训练量程的 MSE 单独标记 train_mse，默认等于 4×mse。
 - 一维信号：mse 使用还原后的物理幅值。仅在预先给定正的固定参考峰值 A 时计算 psnr=10 log10(A²/mse)，零误差同上。未给定时 psnr 返回 None 并标记原因，不从预测或本次样本峰值推算。
 - 预留 low_freq_error、mid_freq_error、high_freq_error。当前返回 None，JSON 写 null，CSV 留空，显式请求未注册指标报错。频带边界、频率单位、直流项、分母和跨通道聚合 TODO。
 
