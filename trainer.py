@@ -16,7 +16,11 @@ import torchvision
 import yaml
 from torch import Tensor, nn
 
-from datasets import make_2d_grid
+from PIL import Image
+
+from datasets import make_2d_grid, restore_image
+from losses import loss_inputs
+from metrics import evaluate, validate_pair
 
 ROOT = Path(__file__).resolve().parent
 
@@ -34,45 +38,14 @@ def _write_json(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
-def _validate_pair(prediction: Tensor, target: Tensor) -> None:
-    if (prediction.shape != target.shape or prediction.device != target.device
-            or prediction.dtype != target.dtype or target.dtype != torch.float32):
-        raise ValueError("Prediction and target must match in shape, device and float32 dtype")
-
-
-@torch.no_grad()
-def evaluate(prediction: Tensor, target: Tensor, *, task_type: str, normalize: bool = False,
-             reference_peak: float | None = None) -> dict:
-    """Report both training-scale and evaluation-scale errors at the same weights."""
-    _validate_pair(prediction, target)
-    if task_type not in ("image", "signal"):
-        raise ValueError("Unknown task_type")
-    channels = 3 if task_type == "image" else 1
-    if target.ndim != 2 or not target.numel() or target.shape[1] != channels:
-        raise ValueError(f"Expected nonempty [N,{channels}] targets")
-    train_mse = nn.functional.mse_loss(prediction, target).item()
-    if not math.isfinite(train_mse):
-        raise FloatingPointError("Non-finite evaluation MSE")
-    if task_type == "signal":
-        if reference_peak is not None:
-            if not math.isfinite(reference_peak) or reference_peak <= 0:
-                raise ValueError("reference_peak must be finite and positive")
-            psnr = (20 * math.log10(reference_peak) - 10 * math.log10(train_mse)
-                    if train_mse else math.inf)
-            return dict(train_mse=train_mse, mse=train_mse, psnr=psnr,
-                        psnr_reason=None, exact_match=train_mse == 0)
-        return dict(train_mse=train_mse, mse=train_mse, psnr=None,
-                    psnr_reason="no_reference_peak", exact_match=train_mse == 0)
-    if not ((target >= (-1 if normalize else 0)) & (target <= 1)).all():
-        raise ValueError("Image target outside configured range")
-    if normalize:
+def save_images(path: Path, prediction: Tensor, target: Tensor, data: dict) -> None:
+    """Visualize final predictions and RGB absolute error in unit-range coordinates."""
+    if data["normalize"]:
         prediction, target = prediction / 2 + 0.5, target / 2 + 0.5
-    mse = nn.functional.mse_loss(prediction, target)
-    # Match the official image demo: no clipping, epsilon or integer quantization.
-    psnr = (-10 * torch.log10(mse)).item()
-    value = mse.item()
-    return dict(train_mse=train_mse, mse=value, psnr=psnr,
-                psnr_reason=None, exact_match=value == 0)
+    for name, pixels in (("reconstruction", prediction), ("residual", (prediction - target).abs())):
+        image = restore_image(pixels, data["grid_shape"]).permute(1, 2, 0)
+        rgb = image.detach().clamp(0, 1).mul(255).round().byte().cpu().numpy()
+        Image.fromarray(rgb).save(path / f"{name}.png")
 
 
 def _json_row(row: dict) -> dict:
@@ -96,6 +69,7 @@ class Trainer:
         self.task = self.exp["task_type"]
         self.data = config["data"]
         self.options = config["training"]
+        self.output = config["output"]
         self.output_dir: Path | None = None
 
     def _check_grid(self, coords: Tensor, target: Tensor) -> None:
@@ -113,11 +87,22 @@ class Trainer:
                 or target.dtype != torch.float32 or not torch.isfinite(target).all()):
             raise ValueError("Invalid target shape, device, dtype or values")
 
-    def _start_run(self, device: torch.device) -> Path:
+    def _start_run(self, device: torch.device) -> tuple[Path, dict]:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%SZ")
-        name = (f"{stamp}_smoke_{self.task}_{self.config['model']['name']}_mse_"
+        model = self.config["model"]["name"]
+        loss = self.config["loss"]["name"]
+        kind = self.exp["kind"]
+        name = (f"{stamp}_{kind}_{self.task}_{model}_{self.data['data_id']}_{loss}_"
                 f"s{self.exp['seed']}_{self.exp['experiment_name']}_{uuid4().hex[:8]}")
-        path = Path(self.exp["output_dir"]) / name
+        path = Path(self.output["root"]) / kind / name
+        status = _git("status", "--porcelain")
+        metadata = {
+            "git_commit": _git("rev-parse", "HEAD"),
+            "git_clean": status == "" if status is not None else None,
+            "cafe_commit": _git("-C", "third_party/CAFE", "rev-parse", "HEAD"),
+            "trainable_parameters": sum(p.numel() for p in self.model.parameters() if p.requires_grad),
+            "total_parameters": sum(p.numel() for p in self.model.parameters()),
+        }
         path.mkdir(parents=True, exist_ok=False)
         self.output_dir = path
         snapshot = {**self.config, "device": {"device": device.type}}
@@ -128,16 +113,19 @@ class Trainer:
             "cuda_build": torch.version.cuda, "device": str(device),
             "requested_device": self.config["device"]["device"],
             "gpu": torch.cuda.get_device_name(device) if device.type == "cuda" else None,
-            "git_commit": _git("rev-parse", "HEAD"),
-            "git_tracked_changes": _git("status", "--porcelain", "-uno"),
-            "cafe_commit": _git("-C", "third_party/CAFE", "rev-parse", "HEAD"),
             "model_class": type(self.model).__name__, "criterion": type(self.criterion).__name__,
-            "trainable_parameters": sum(p.numel() for p in self.model.parameters() if p.requires_grad),
-            "total_parameters": sum(p.numel() for p in self.model.parameters()),
+            **metadata,
         })
-        return path
+        return path, {
+            **metadata, "run_id": name, "experiment_name": self.exp["experiment_name"],
+            "task_type": self.task, "seed": self.exp["seed"], "model": model,
+            "data_id": self.data["data_id"], "loss": loss, "device": str(device),
+            "selection": "max_psnr" if self.task == "image" else "min_mse",
+        }
 
     def _save(self, path: Path, row: dict) -> None:
+        if not self.output["save_checkpoint"]:
+            return
         state = {
             "model": self.model.state_dict(), "optimizer": self.optimizer.state_dict(),
             "scheduler": self.scheduler.state_dict() if self.scheduler is not None else None,
@@ -148,21 +136,31 @@ class Trainer:
         torch.save(state, temp)
         temp.replace(path)
 
+    def _objective(self, prediction: Tensor, target: Tensor) -> Tensor:
+        validate_pair(prediction, target)
+        # Only MSE is registered. Future objectives declare their input layout.
+        layout = getattr(self.criterion, "input_layout", "flat")
+        inputs = loss_inputs(prediction, target, layout=layout, grid_shape=self.data.get("grid_shape"))
+        loss = self.criterion(*inputs)
+        if loss.ndim != 0 or not torch.isfinite(loss):
+            raise FloatingPointError("Training loss must be a finite scalar")
+        return loss
+
     @torch.no_grad()
-    def _measure(self, coords: Tensor, target: Tensor) -> dict:
+    def _measure(self, coords: Tensor, target: Tensor) -> tuple[dict, Tensor]:
         self.model.eval()
-        return evaluate(self.model(coords), target, task_type=self.task,
-                        normalize=self.data.get("normalize", False),
-                        reference_peak=self.data.get("reference_peak"))
+        prediction = self.model(coords)
+        metrics = evaluate(prediction, target, task_type=self.task,
+                           normalize=self.data.get("normalize", False),
+                           reference_peak=self.config["evaluation"]["reference_peak"])
+        metrics["loss"] = self._objective(prediction, target).item()
+        return metrics, prediction
 
     def _update(self, coords: Tensor, target: Tensor) -> None:
         self.model.train()
         self.optimizer.zero_grad(set_to_none=True)
         prediction = self.model(coords)
-        _validate_pair(prediction, target)
-        loss = self.criterion(prediction, target)
-        if loss.ndim != 0 or not torch.isfinite(loss):
-            raise FloatingPointError("Training loss must be a finite scalar")
+        loss = self._objective(prediction, target)
         loss.backward()
         clip = self.options["grad_clip"]
         nn.utils.clip_grad_norm_(self.model.parameters(), clip if clip is not None else math.inf,
@@ -171,8 +169,7 @@ class Trainer:
 
     def fit(self, coords: Tensor, target: Tensor) -> list[dict]:
         """Log step zero and post-update metrics, including the final update."""
-        self._check_grid(coords, target)
-        path = self._start_run(coords.device)
+        path, summary = self._start_run(coords.device)
         steps = self.options["num_steps"]
         history = []
         best = None
@@ -184,8 +181,10 @@ class Trainer:
                 torch.cuda.synchronize(coords.device)
             return perf_counter()
 
+        started = perf_counter()
         try:
-            with (path / "history.csv").open("x", encoding="utf-8", newline="") as stream:
+            self._check_grid(coords, target)
+            with (path / "metrics.csv").open("x", encoding="utf-8", newline="") as stream:
                 start = now()
                 for step in range(steps + 1):
                     lr = self.optimizer.param_groups[0]["lr"]
@@ -197,7 +196,7 @@ class Trainer:
                     if step != steps and step % self.options["log_interval"]:
                         continue
 
-                    metrics = self._measure(coords, target)
+                    metrics, prediction = self._measure(coords, target)
                     elapsed += now() - start
                     row = dict(step=step, **metrics, learning_rate=lr, elapsed_time=elapsed)
                     history.append(row)
@@ -215,15 +214,18 @@ class Trainer:
                     start = now()
 
             self._save(path / "last_model.pth", history[-1])
-            _write_json(path / "metrics.json", {
-                "status": "completed", "final": _json_row(history[-1]), "best": _json_row(best),
-                "selection": "max_psnr" if self.task == "image" else "min_mse",
-            })
+            if self.task == "image" and self.output["save_images"]:
+                save_images(path, prediction, target, self.data)
+            summary.update(status="completed", final=_json_row(history[-1]))
         except (Exception, KeyboardInterrupt) as error:
-            _write_json(path / "metrics.json", {
-                "status": "interrupted" if isinstance(error, KeyboardInterrupt) else "failed",
-                "completed_steps": completed, "error": type(error).__name__, "message": str(error),
-                "last_logged": _json_row(history[-1]) if history else None,
-            })
+            summary.update(
+                status="interrupted" if isinstance(error, KeyboardInterrupt) else "failed",
+                error=type(error).__name__, message=str(error), final=None,
+                last_logged=_json_row(history[-1]) if history else None,
+            )
             raise
+        finally:
+            summary.update(completed_steps=completed, elapsed_time=elapsed,
+                           wall_time=perf_counter() - started, best=_json_row(best) if best else None)
+            _write_json(path / "summary.json", summary)
         return history

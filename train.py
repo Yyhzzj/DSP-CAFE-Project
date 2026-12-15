@@ -4,19 +4,13 @@ import argparse
 from copy import deepcopy
 
 import torch
-from torch import Tensor, nn
+from torch import Tensor
 
 from datasets import flatten_image, load_image, make_1d_coordinates, make_2d_grid
+from losses import build_loss
+from models import build_model
 from trainer import Trainer
 from training_config import load_config, resolve_device, seed_everything, validate_config
-
-
-class TinyMLP(nn.Sequential):
-    """Small regression fixture used only to exercise the trainer."""
-
-    def __init__(self, input_dim: int, output_dim: int, hidden_features: int):
-        super().__init__(nn.Linear(input_dim, hidden_features), nn.Tanh(),
-                         nn.Linear(hidden_features, output_dim))
 
 
 def smoke_data(cfg: dict, device: torch.device) -> tuple[Tensor, Tensor]:
@@ -47,15 +41,10 @@ def prepare(cfg: dict) -> tuple[Trainer, Tensor, Tensor]:
     device = resolve_device(cfg["device"]["device"])
     seed_everything(cfg["experiment"]["seed"])
     coords, target = smoke_data(cfg, device)
-    options = cfg["model"].copy()
-    name = options.pop("name")
-    if name == "official_cafe_net":
-        from cafe_adapter import OfficialCafeAdapter
-
-        model = OfficialCafeAdapter(**options)
-    else:
-        model = TinyMLP(**options)
+    spec = cfg["model"]
+    model = build_model(spec["name"], spec["params"], spec["input_dim"], spec["output_dim"])
     model = model.to(device)
+    criterion = build_loss(**cfg["loss"]).to(device)
     training = cfg["training"]
     optimizer_cls = {"adam": torch.optim.Adam, "sgd": torch.optim.SGD}[training["optimizer"]]
     optimizer = optimizer_cls(model.parameters(), lr=training["learning_rate"],
@@ -65,7 +54,7 @@ def prepare(cfg: dict) -> tuple[Trainer, Tensor, Tensor]:
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer, T_max=training["num_steps"], eta_min=0.0
         )
-    return Trainer(model, optimizer, nn.MSELoss(), cfg, scheduler), coords, target
+    return Trainer(model, optimizer, criterion, cfg, scheduler), coords, target
 
 
 def main() -> None:
@@ -78,7 +67,7 @@ def main() -> None:
     if args.device:
         cfg["device"]["device"] = args.device
     if args.output_dir:
-        cfg["experiment"]["output_dir"] = args.output_dir
+        cfg["output"]["root"] = args.output_dir
     trainer, coords, target = prepare(cfg)
     history = trainer.fit(coords, target)
     print(f"device={coords.device} output={trainer.output_dir}")

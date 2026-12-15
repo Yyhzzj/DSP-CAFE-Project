@@ -2,9 +2,9 @@
 
 ## 运行身份与配置
 
-每次运行使用唯一 `experiment_id`，格式为 `YYYYMMDD-HHMMSSZ_<kind>_<task>_<model>_<loss>_s<seed>_<run>`。时间用 UTC，kind 取 smoke 或 formal，run 是区分重复运行的编号。输出目录为 `results/<experiment_id>/`。已存在则停止或换新编号，禁止覆盖。记录负责人、基线 ID、唯一变化因素及配置相对路径。
+每次运行使用唯一 run_id（原 experiment_id），格式为 `UTC时间_kind_task_model_dataID_loss_s种子_实验名_随机后缀`。路径为 `output.root/<kind>/<run_id>/`，默认根目录 results。smoke 与未来 formal 分开，已存在目录拒绝覆盖。记录基线 ID 和唯一变化因素属于正式对照要求。
 
-- smoke 仅验证接口、数值和设备，记录输入、命令、退出状态及预期错误，不进入正式排名或均值。无训练的源码核验可在 experiments/A_integration/ 随脚本保存日志，临时图片不入库。
+- smoke 仅验证接口、数值和设备，记录输入、命令、退出状态及预期错误，不进入正式排名或均值。二维默认文件及误差图定义见[结果规范](../results/README.md)。无训练的源码核验可在 experiments/A_integration/ 随脚本保存日志，临时图片不入库。
 - formal 用于论文或组内对照。复制 configs/template.yaml 到 configs/experiments/，补齐配置并审查。模板当前没有的元数据写入运行清单。冻结输入配置，保存包含命令行覆盖与实际默认值的 config.yaml，关键字段为空或 TODO 不启动正式实验。
 - TODO：正式数据集版本、图片 ID 与尺寸、一维信号参数、种子列表、模型规模、优化器、学习率、调度、训练步数、日志间隔、频域权重、组合系数、频段定义和保存策略。上游示例值及 smoke 参数不得自动转为正式配置。
 
@@ -24,6 +24,6 @@
 
 ## 归档与复查
 
-每次保存 config.yaml、manifest.json（身份、数据、环境、版本、参数量、耗时、结果相对路径）、metrics.csv（更新次数、学习率、loss 类型和数值、train_mse、mse、psnr 及其他已实现指标）、README.md（复现命令与差异）。二维评价使用单位峰值、未经裁剪的浮点预测，一维使用物理量程，PSNR 缺少参考峰值时注明未定义。未测项写明原因，禁止填零。保存图片和指标计算分开。
+每次保存 config.yaml、metrics.csv、summary.json、environment.json，默认保存最佳和末步权重。二维另存末步 RGB 重建和残差图。loss 是评价时用同一目标函数重新计算的优化量，train_mse 是训练量程下误差，mse 和 psnr 用评价量程。禁止裁剪评价输入。未实现的频段字段使用 null 或 CSV 空值。正式运行还需补齐负责人、数据校验值、运行命令和对照元数据。历史目录保持原样，无需迁移。
 
 只提交经审查的轻量记录。原始数据、权重和大型中间文件留在仓库外或忽略目录，记录外部共享位置与校验值，禁止提交凭据。

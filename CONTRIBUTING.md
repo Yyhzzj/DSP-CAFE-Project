@@ -12,6 +12,8 @@ main 是稳定分支，禁止未经检查直接修改或推送。每人使用自
 
 ## 开始工作
 
+首次克隆、环境和各成员接入方法见[团队交接](docs/team_handoff.md)。交接 PR 尚未合并时，以下新建分支命令的起点请改用 origin/feature/trainer，避免拿到旧 main。分支若已存在，先核对历史与上游跟踪关系。
+
 下例以蔡雨含的分支为例，其他成员替换分支名。
 
 ```sh
@@ -32,12 +34,16 @@ git submodule update --init --recursive
 ```sh
 git diff
 python scripts/check_project.py
+python -B -m unittest discover -s tests -v
+python -B train.py --config configs/smoke_tiny.yaml --device cpu
 git add docs/interface_spec.md
 git diff --cached --check
 git diff --cached
 git commit -m "docs: clarify proposed tensor shapes"
 git push -u origin feature/trainer
 ```
+
+提交前核查 staged diff、子模块指针和输出目录，禁止提交凭据、绝对私人路径、大数据或临时权重。请在 PR 标明配置键、张量布局、量程和结果字段的兼容性变化。公共接口尚待全组 review。
 
 向 main 发起 Pull Request，关联 Issue，写明运行方式、实际测试结果和未测试项。请相关成员复查代码、接口兼容性、数据与敏感信息。完成基础检查和受影响模块测试后再合并，未通过时说明原因并修复。
 

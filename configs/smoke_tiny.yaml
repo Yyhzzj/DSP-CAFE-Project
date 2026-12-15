@@ -3,14 +3,15 @@ experiment:
   kind: smoke
   experiment_name: tiny_check
   seed: 42
-  output_dir: results/smoke
   task_type: image
 model:
   name: tiny_mlp
   input_dim: 2
   output_dim: 3
-  hidden_features: 16
+  params:
+    hidden_features: 16
 data:
+  data_id: synthetic_rgb
   data_path: null
   grid_shape: [8, 12]
   normalize: true
@@ -22,5 +23,15 @@ training:
   scheduler: cosine
   grad_clip: 1.0
   log_interval: 2
+loss:
+  name: mse
+  params: {}
+evaluation:
+  metrics: [mse, psnr]
+  reference_peak: null
+output:
+  root: results
+  save_checkpoint: true
+  save_images: true
 device:
   device: auto

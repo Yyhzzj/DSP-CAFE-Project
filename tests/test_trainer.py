@@ -14,7 +14,7 @@ import torch
 from torch import nn
 
 from train import prepare
-from trainer import evaluate
+from metrics import evaluate
 from training_config import load_config, resolve_device, seed_everything
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +26,7 @@ class TrainingTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.cfg = load_config(ROOT / "configs/smoke_tiny.yaml")
-        self.cfg["experiment"]["output_dir"] = str(self.root)
+        self.cfg["output"]["root"] = str(self.root)
         self.cfg["device"]["device"] = "cpu"
 
     def test_invalid_config(self):
@@ -101,7 +101,7 @@ class TrainingTests(unittest.TestCase):
         # Exact initial prediction. Zero gradients keep the tie at step zero.
         history = trainer.fit(x, torch.zeros(len(x), 3))
         self.assertEqual([r["step"] for r in history], [0, 1])
-        metrics = json.loads((trainer.output_dir / "metrics.json").read_text())
+        metrics = json.loads((trainer.output_dir / "summary.json").read_text())
         self.assertIsNone(metrics["final"]["psnr"])
         self.assertTrue(metrics["final"]["exact_match"])
         self.assertEqual(metrics["best"]["step"], 0)
@@ -125,13 +125,13 @@ class TrainingTests(unittest.TestCase):
 
     def test_signal(self):
         self.cfg["experiment"]["task_type"] = "signal"
-        self.cfg["data"] = {"n": 13, "sample_rate_hz": 16}
+        self.cfg["data"] = {"data_id": "sine", "n": 13, "sample_rate_hz": 16}
         self.cfg["model"].update(input_dim=1, output_dim=1)
         trainer, x, y = prepare(self.cfg)
         history = trainer.fit(x, y)
         self.assertTrue(all(r["psnr"] is None and r["psnr_reason"] == "no_reference_peak"
                             for r in history))
-        metrics = json.loads((trainer.output_dir / "metrics.json").read_text())
+        metrics = json.loads((trainer.output_dir / "summary.json").read_text())
         self.assertEqual(metrics["best"]["mse"], min(r["mse"] for r in history))
 
     def test_reject_shuffled_and_broadcast(self):
@@ -155,11 +155,11 @@ class TrainingTests(unittest.TestCase):
         with self.assertRaises(KeyboardInterrupt):
             trainer.fit(x, y)
         path = trainer.output_dir
-        result = json.loads((path / "metrics.json").read_text())
+        result = json.loads((path / "summary.json").read_text())
         self.assertEqual((result["status"], result["completed_steps"]), ("interrupted", 1))
         self.assertTrue((path / "best_model.pth").is_file())
         self.assertFalse((path / "last_model.pth").exists())
-        with (path / "history.csv").open() as stream:
+        with (path / "metrics.csv").open() as stream:
             self.assertEqual([r["step"] for r in csv.DictReader(stream)], ["0", "1"])
 
     def test_nonfinite_loss(self):
@@ -171,7 +171,7 @@ class TrainingTests(unittest.TestCase):
         trainer.model.register_forward_hook(corrupt)
         with self.assertRaises(FloatingPointError):
             trainer.fit(x, y)
-        result = json.loads((trainer.output_dir / "metrics.json").read_text())
+        result = json.loads((trainer.output_dir / "summary.json").read_text())
         self.assertEqual((result["status"], result["completed_steps"]), ("failed", 0))
 
     def check_end_to_end(self, device):
@@ -196,11 +196,11 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(snapshot, self.cfg)
         env = json.loads((path / "environment.json").read_text())
         self.assertEqual(torch.device(env["device"]).type, device)
-        result = json.loads((path / "metrics.json").read_text())
+        result = json.loads((path / "summary.json").read_text())
         self.assertEqual(result["status"], "completed")
         self.assertEqual(result["final"], history[-1])
         self.assertEqual(result["best"], max(history, key=lambda row: row["psnr"]))
-        with (path / "history.csv").open() as stream:
+        with (path / "metrics.csv").open() as stream:
             rows = list(csv.DictReader(stream))
         self.assertEqual([int(r["step"]) for r in rows], [0, 2, 4, 5])
         elapsed = [float(r["elapsed_time"]) for r in rows]
@@ -237,7 +237,7 @@ class TrainingTests(unittest.TestCase):
 
     def check_official(self, device):
         self.cfg = load_config(ROOT / "configs/smoke_cafe.yaml")
-        self.cfg["experiment"]["output_dir"] = str(self.root)
+        self.cfg["output"]["root"] = str(self.root)
         self.cfg["device"]["device"] = device
         trainer, x, _ = prepare(self.cfg)
         self.assertEqual(type(trainer.model.network).__name__, "CAFE_Net")

@@ -5,3 +5,5 @@
 仓库结构用 `python scripts/check_project.py` 检查。与固定子模块的逐元素对照见[集成验证](../experiments/A_integration/README.md)。
 
 运行 `python -B -m unittest discover -s tests -p test_trainer.py -v` 单独验证训练框架。测试会运行 TinyMLP 和官方 CAFE_Net 的真实优化步骤，需要初始化子模块，临时输出自动清理。详见[训练与重载说明](../docs/training_smoke.md)。
+
+[交接测试](test_handoff.py)验证八段配置、注册错误、损失布局与梯度、指标空值、异常、目录唯一性和末步矩形 RGB 输出。测试不会重写历史结果。全量测试入口和四条链路见[团队交接](../docs/team_handoff.md)。

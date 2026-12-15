@@ -42,7 +42,7 @@ python -I -m pip --isolated install --timeout 120 -r requirements.txt
 | model.py | torch、numpy |
 | utils.py | torch、torchvision.transforms、PIL（Pillow）、scipy.io、numpy |
 | Demo_imagefitting.py | torch、numpy、PIL、本地 model 和 utils |
-| 项目工具 | PyYAML 读取配置，pytest 用于测试 |
+| 项目工具 | PyYAML 读取配置，pytest 可用，当前回归套件使用 unittest |
 
 本环境覆盖二维图像拟合，未为 3D、NeRF 或其他示例额外安装专用包。
 
@@ -57,7 +57,7 @@ python -I -m pip --isolated install --timeout 120 -r requirements.txt
 | 数值和图像 | NumPy 2.4.6，SciPy 1.17.1，Pillow 13.0.0 |
 | 配置和测试 | PyYAML 6.0.5，pytest 9.2.0 |
 
-已核对上述包的导入路径均位于新环境。PyYAML 能解析 environment.yml 和 configs/template.yaml。pip check 未发现依赖冲突，requirements.txt 离线试算显示全部满足。实际环境分步创建，未用 YAML 重建第二个环境。项目结构检查通过，model、utils、Demo_imagefitting 均从官方子模块导入。
+已核对上述包的导入路径均位于新环境。PyYAML 能解析 environment.yml 和 configs/template.yaml。pip check 未发现依赖冲突，requirements.txt 离线试算显示全部满足。正式开发环境最初分步创建。第五阶段另外用 `conda env create --prefix <全新临时路径> --file environment.yml` 重建，使用独立解释器核验依赖来源、pip check 和环境脚本，13 项数据测试及 TinyMLP CPU、CUDA 两项训练与重载测试均通过。没有复制已有环境。此记录覆盖 Windows x64 和上述显卡，其他系统、CPU 专用轮子与其他驱动未验证。项目结构检查通过，model、utils、Demo_imagefitting 均从官方子模块导入。
 
 ### 官方 GPU 单步检查
 

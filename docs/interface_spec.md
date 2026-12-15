@@ -1,6 +1,6 @@
-# 公共接口设计 · 第四阶段
+# 公共接口设计 · 第五阶段
 
-数据模块、[公共训练循环及基础评价](training_smoke.md)已完成小规模验证。正式模型工厂、FFT Loss 与频段指标仍为设计约定。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
+数据模块、[公共训练循环及基础评价](training_smoke.md)已完成小规模验证。已有最小注册入口，五种正式模型、FFT Loss 与频段指标仍待实现，接口待全组 review。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
 
 | 任务 | coords | prediction 与 target | 必须随样本保留 |
 |---|---|---|---|
@@ -30,14 +30,14 @@
 
 ## 模型模块
 
-第四阶段仅提供 TinyMLP 与 OfficialCafeAdapter 两个训练测试入口，`prepare(config)` 返回 Trainer、coords 和 target。正式五模型的以下接口待实现。
-
-`build_model(name, config, input_dim, output_dim) -> torch.nn.Module`。name 取 `mlp`、`rff`、`rff_chebyshev`、`cafe`、`cafe_plus`。config 为模型参数字典，维度由显式参数决定，一维 (1,1)，二维 (2,3)。未知名称、冲突维度和未支持参数应明确报错。初始化在固定随机种子之后，框架负责将模型和数据移到相同设备，默认 float32。
+`build_model(name, config, input_dim, output_dim)` 位于 [models/__init__.py](../models/__init__.py)，只注册 `tiny_mlp` 和 `official_cafe`。后者为上游 CAFE_Net 适配层（CAFE+ 结构），不代表正式基线已验收。正式注册名建议 `mlp`、`rff`、`rff_chebyshev`、`cafe`、`cafe_plus`，待评审。config 为 model.params 模型参数字典，维度由显式参数决定，一维 (1,1)，二维 (2,3)。未知名称、冲突维度和未支持参数应明确报错。初始化在固定随机种子之后，框架负责将模型和数据移到相同设备，默认 float32。
 
 - `prediction = model(coords)` 保留点数、顺序和设备。上游 CAFE_Net 在适配层输入处增加 batch=1，输出处仅 squeeze(0)，保留单点或单通道维。设置 in_features 和 out_features，不直接沿用默认值处理一维。
 - 可选 `prediction, features = model.forward_with_features(coords, layers)`。layers 是层名序列，features 为同次前向的字典，值 [N,F]、同设备，默认 detach 供分析。建议键 encoder_rff、encoder_cheb、mult_block、backbone，按实际结构提供，不支持的层报 KeyError。若使用钩子，调用结束或异常时都要解除。该方法不改变基础 forward 的返回类型。
 
 ## 损失模块
+
+[losses/__init__.py](../losses/__init__.py) 的 `build_loss(name, params)` 只构造 mse。Trainer._objective 在训练和评价时统一通过 `loss_inputs` 适配预测和目标。当前 MSE 使用 flat。后续实现可在 criterion 上声明 `input_layout` 为 signal 或 image，由该入口转置或调用支持自动求导的 restore_image，损失内部禁止再次调整布局。该机制仅做布局转换。
 
 `loss = criterion(prediction, target)` 返回同设备 float32 标量，训练时保留到预测的梯度。两输入必须同形、同设备、同 dtype，拒绝隐式广播。训练框架负责校验顺序、完整性及采样间隔，按损失所需布局对两者做完全相同的变换，负责清梯度、反传和更新。损失模块只负责目标函数与归约，不自行猜测 H、W 或重排样本。
 
@@ -53,13 +53,13 @@
 
 ## 评价模块
 
-本阶段由 Trainer 绑定任务信息并调用 `evaluate(prediction, target, *, task_type, normalize=False, reference_peak=None)`。图像须按输入量程显式传入 normalize。额外返回 train_mse、exact_match 和 psnr_reason。
+统一入口位于 [metrics/__init__.py](../metrics/__init__.py)。Trainer 绑定任务信息并调用 `evaluate(prediction, target, *, task_type, normalize=False, reference_peak=None)`。图像须按输入量程显式传入 normalize。额外返回 train_mse、exact_match 和 psnr_reason。日志 loss 为同一权重下实际优化目标的独立计算值，不能直接用 train_mse 代填。
 
 `metrics = evaluate(prediction, target)` 使用基础扁平形状，返回 Python 字典，数值转为 float，不保留计算图。任务、归一化方式、grid_shape 或采样率由框架在创建评价器时绑定。先检查输入形状、有限性和量程元数据。
 
 - 二维图像：统一转至单位峰值量程。默认训练量程下两者各做 p/2+0.5，已在单位量程时不重复转换。预测不裁剪、不量化。mse 为整图所有 RGB 标量的均方误差，psnr 为 −10 log10(mse) dB。精确匹配返回正无穷，严格 JSON 用 null 并记录 exact_match=true。训练量程的 MSE 单独标记 train_mse，默认等于 4×mse。
 - 一维信号：mse 使用还原后的物理幅值。仅在预先给定正的固定参考峰值 A 时计算 psnr=10 log10(A²/mse)，零误差同上。未给定时 psnr 返回 None 并标记原因，不从预测或本次样本峰值推算。
-- 预留 low_freq_error、mid_freq_error、high_freq_error。未实现时省略并在记录中注明，不填零。频带边界、频率单位、直流项、分母和跨通道聚合 TODO。
+- 预留 low_freq_error、mid_freq_error、high_freq_error。当前返回 None，JSON 写 null，CSV 留空，显式请求未注册指标报错。频带边界、频率单位、直流项、分母和跨通道聚合 TODO。
 
 ## 数据层验收条件
 
