@@ -12,6 +12,7 @@ venv/
 /data/*
 !/data/README.md
 *.pth
+*.pth.tmp
 *.pt
 *.ckpt
 *.safetensors

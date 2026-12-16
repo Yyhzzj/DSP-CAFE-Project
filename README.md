@@ -1,6 +1,8 @@
 # DSP-CAFE-Project
 
-五人协作复现《Content-Aware Frequency Encoding for Implicit Neural Representations with Fourier-Chebyshev Features》，研究引入 FFT 频域损失后，图像拟合质量和各频段误差如何变化。当前仅完成第一阶段工程准备，训练与评价待实现。
+五人协作复现《Content-Aware Frequency Encoding for Implicit Neural Representations with Fourier-Chebyshev Features》，研究引入 FFT 频域损失后，图像拟合质量和各频段误差如何变化。已完成源码核验、公共数据模块、训练循环与基础评价的小规模验证。
+
+**团队入口**　先读[交接清单](docs/team_handoff.md)、[接口规范](docs/interface_spec.md)和[实验协议](docs/experiment_protocol.md)。当前仅开放 smoke 验证，正式接口待五人评审。
 
 ## 研究目标与技术路线
 
@@ -22,16 +24,16 @@
 
 - third_party/CAFE/ 存放官方子模块，版本和许可见[核验记录](docs/official_code_version.md)。
 - configs/ 存放配置模板和 experiments/ 下的实验配置。data/ 存放本地数据。
-- datasets.py、train.py 为待实现的公共模块。models/、losses/、metrics/ 分别负责模型、损失和评价。
+- [datasets.py](datasets.py) 提供图像读取、坐标生成和布局转换。[train.py](train.py) 为测试入口，[trainer.py](trainer.py) 提供训练循环和基础评价。models/、losses/、metrics/ 分别提供最小模型注册、损失构造和基础评价入口。
 - experiments/ 按上表分工。results/ 保存实验输出。
-- docs/ 保存环境、接口及实验协议。scripts/ 提供检查工具，tests/ 说明测试计划，.github/ 保存协作模板。
+- docs/ 保存环境、接口及实验协议。scripts/ 提供检查工具，[tests/](tests/README.md) 包含数据模块单元测试，.github/ 保存协作模板。
 
 ## 获取官方代码与环境配置
 
-将占位地址替换为团队私有仓库地址。已有克隆可直接在根目录执行最后一行。
+需先取得私有仓库权限。交接 PR 合并前请按交接清单切换到框架分支。已有克隆可直接在根目录执行最后一行。
 
 ```sh
-git clone --recurse-submodules <项目仓库地址>
+git clone --recurse-submodules https://github.com/Yyhzzj/DSP-CAFE-Project.git
 cd DSP-CAFE-Project
 git submodule update --init --recursive
 ```
@@ -41,6 +43,7 @@ git submodule update --init --recursive
 ```sh
 python scripts/check_environment.py
 python scripts/check_project.py
+python -B -m unittest discover -s tests -v
 ```
 
 ## GitHub 协作
@@ -50,4 +53,4 @@ python scripts/check_project.py
 ## 数据、实验运行与结果保存
 
 原始数据放在 data/raw/，处理结果放在 data/processed/，共享来源见[数据说明](data/README.md)。正式图片和超参数待确认。
-实验运行命令待实现。先复制 configs/template.yaml 到 configs/experiments/，按[实验协议](docs/experiment_protocol.md)记录配置、版本和指标。每次新建 results/<experiment_id>/，只提交经检查的轻量结果，详见[保存规则](results/README.md)。
+在仓库根目录运行 `python -B train.py --config configs/smoke_tiny.yaml` 检查训练链路。默认结果为 `results/smoke/<run_id>/` 下的 metrics.csv、summary.json、配置、环境、两份权重与两张图。官方模型、CPU/CUDA 测试及权重读取见[训练框架说明](docs/training_smoke.md)。正式实验仍待确认，遵循[实验协议](docs/experiment_protocol.md)和[保存规则](results/README.md)。

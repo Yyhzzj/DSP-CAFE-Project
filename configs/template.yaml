@@ -1,24 +1,37 @@
-# TODO 所有空值待确认，暂不可用于训练
+# Formal experiment planning only. TODO values must be reviewed before enabling formal runs.
 experiment:
-  name:
-  task:
-  seed:
+  kind: formal
+  experiment_name: TODO
+  task_type: image
+  seed: TODO
 data:
-  image_path:
-  image_id:
-  image_size:
+  data_id: TODO
+  data_path: TODO
+  grid_shape: [TODO, TODO]
+  normalize: TODO
+  # For signal, keep data_id and replace image fields with n and sample_rate_hz.
 model:
-  name:
-  params:
+  name: TODO
+  input_dim: 2
+  output_dim: 3
+  params: {}  # TODO model hyperparameters
 training:
-  optimizer:
-  learning_rate:
-  iterations:
+  num_steps: TODO
+  learning_rate: TODO
+  optimizer: TODO
+  weight_decay: TODO
+  scheduler: TODO
+  grad_clip: TODO
+  log_interval: TODO
 loss:
-  name:
-  params:
+  name: mse
+  params: {}  # TODO frequency weights for future objectives
 evaluation:
-  metrics:
+  metrics: [mse, psnr]
+  reference_peak: null
 output:
-  root:
-  save_checkpoint:
+  root: results
+  save_checkpoint: true
+  save_images: true
+device:
+  device: auto

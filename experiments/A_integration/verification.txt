@@ -1,0 +1,20 @@
+e4bfb3309f81f7400a6dc18f8e38d464867c9fba 3.11.18 2.4.6 2.6.0+cu124 0.21.0+cu124
+PASS NumPy round trip [0.0, 1.0, 2.0, 3.0]
+Normalize image, please Denormalize image when showing image and calculating psnr metrix.
+PASS 3 3 all coordinate/RGB pairs and rounded uint8 round trip first, next row, last: [[-1.0, -1.0], [0.0, -1.0], [1.0, 1.0]]
+PASS RGBA to RGB, CHW, [0,1], normalized [-1,1], batch torch.Size([1, 9, 2]) torch.Size([1, 9, 3])
+Normalize image, please Denormalize image when showing image and calculating psnr metrix.
+PASS square loader resized 3x4 to 3x3
+EXPECTED square grid tuple TypeError linspace() received an invalid combination of arguments - got (int, int, steps=tuple), but expected one of:
+PASS 3 4 all coordinate/RGB pairs and rounded uint8 round trip first, next row, last: [[-1.0, -1.0], [0.0, -1.0], [1.0, 1.0]]
+PASS full-resolution definitions only, sampled pairs 5
+PASS MSE and PSNR unit peak including exact match
+PASS cpu 2D forward/backward torch.Size([1, 12, 3]) {'mult_block': (1, 12, 236)} 224439
+EXPECTED cpu unbatched ValueError not enough values to unpack (expected 3, got 2)
+EXPECTED cpu default on 1D RuntimeError mat1 and mat2 shapes cannot be multiplied (7x1 and 2x88)
+PASS cpu configured 1D [1,7,1], PE variant [1,12,3]
+CUDA 12.4 NVIDIA GeForce RTX 4060 Laptop GPU
+PASS cuda 2D forward/backward torch.Size([1, 12, 3]) {'mult_block': (1, 12, 236)} 224439
+EXPECTED cuda unbatched ValueError not enough values to unpack (expected 3, got 2)
+EXPECTED cuda default on 1D RuntimeError mat1 and mat2 shapes cannot be multiplied (7x1 and 2x88)
+PASS cuda configured 1D [1,7,1], PE variant [1,12,3]
