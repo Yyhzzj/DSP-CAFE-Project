@@ -1,6 +1,6 @@
-# 公共接口设计 · 第五阶段
+# 公共接口设计
 
-数据模块、[公共训练循环及基础评价](training_smoke.md)已完成小规模验证。已有最小注册入口，五种正式模型、FFT Loss 与频段指标仍待实现，接口待全组 review。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
+数据模块、[公共训练循环及基础评价](training_smoke.md)已完成小规模验证。已有最小注册入口，支持可选频域评价。五种正式模型与 FFT Loss 仍待实现，正式频段参数待全组评审。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
 
 | 任务 | coords | prediction 与 target | 必须随样本保留 |
 |---|---|---|---|
@@ -53,13 +53,13 @@
 
 ## 评价模块
 
-统一入口位于 [metrics/__init__.py](../metrics/__init__.py)。Trainer 绑定任务信息并调用 `evaluate(prediction, target, *, task_type, normalize=False, reference_peak=None)`。图像须按输入量程显式传入 normalize。额外返回 train_mse、exact_match 和 psnr_reason。exact_match 仅供诊断，不写入 metrics.csv。日志 loss 为同一权重下实际优化目标的独立计算值，不能直接用 train_mse 代填。
+统一入口位于 [metrics/__init__.py](../metrics/__init__.py)。Trainer 绑定任务信息并调用 `evaluate(prediction, target, *, task_type="image", normalize=False, reference_peak=None, sample_rate_hz=None, grid_shape=None, frequency=None)`。图像须按输入量程显式传入 normalize。额外返回 train_mse、exact_match 和 psnr_reason。exact_match 仅供诊断，不写入 metrics.csv。日志 loss 为同一权重下实际优化目标的独立计算值，不能直接用 train_mse 代填。
 
-`metrics = evaluate(prediction, target)` 使用基础扁平形状，返回 Python 字典，数值转为 float，不保留计算图。任务、归一化方式、grid_shape 或采样率由框架在创建评价器时绑定。先检查输入形状、有限性和量程元数据。
+`metrics = evaluate(prediction, target)` 使用基础扁平形状，返回 Python 字典，不保留计算图。Trainer 在每个评价点复用同一次前向结果。task_type 取自 experiment，sample_rate_hz、grid_shape、normalize 取自 data，reference_peak 和 frequency 取自 evaluation。两类指标分别从原始张量恢复评价量程，避免重复缩放。先检查输入形状、有限性和量程元数据。
 
 - 二维图像：统一转至单位峰值量程。默认训练量程下两者各做 p/2+0.5，已在单位量程时不重复转换。预测不裁剪、不量化。mse 为整图所有 RGB 标量的均方误差，psnr 为 −10 log10(mse) dB。MSE 为零时返回正无穷，不加 epsilon。summary.json 中对应的 `psnr` 为 null，`psnr_reason` 为 `mse_zero`。有参考峰值的一维信号沿用该规则。训练量程的 MSE 单独标记 train_mse，默认等于 4×mse。
 - 一维信号：mse 使用还原后的物理幅值。仅在预先给定正的固定参考峰值 A 时计算 psnr=10 log10(A²/mse)，零误差同上。未给定时 psnr 返回 None 并标记原因，不从预测或本次样本峰值推算。
-- 预留 low_freq_error、mid_freq_error、high_freq_error。当前返回 None，JSON 写 null，CSV 留空，显式请求未注册指标报错。频带边界、频率单位、直流项、分母和跨通道聚合 TODO。
+- frequency 缺省或为 None 时不执行 FFT，low_freq_error、mid_freq_error、high_freq_error 保持 None。启用时传入包含 boundaries 和 relative_energy_tol 的字典，返回[全部 18 个频域字段](../metrics/README.md)。一维要求真实采样率，二维要求实际 (H,W)。空频段等未定义值写成 JSON null 和 CSV 空值。
 
 ## 数据层验收条件
 

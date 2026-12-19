@@ -1,6 +1,6 @@
 # 公共框架交接 · 待全组评审
 
-目前只有 smoke 已验证。下列分工沿用项目约定，尚未邀请成员，也未获得全组接口确认。合并前以 feature/trainer 为集成基线，合并后以 main 为基线。
+目前只有 smoke 已验证，正式参数待全组确认。已合并的公共框架与频域模块以 main 为基线。本次公共接入在 feature/frequency-integration 上评审，合并后从 main 同步。
 
 ## 差异与处理
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | 规划模板与运行 YAML 字段不同，输出和参考峰值散落 | 八段配置，output.root 与 evaluation.reference_peak 各有唯一来源 | 正式参数、数据 ID、预算与 formal 验证 |
 | 入口分支直接选择模型和 MSE | build_model、build_loss，未注册项报错 | 五模型、FFT Loss 及等价性 |
-| 基础评价位于训练循环文件 | metrics.evaluate 独立，loss 单独计算，频段空值 | 频带边界、单位和聚合 |
+| 基础评价位于训练循环文件 | metrics.evaluate 按需返回 18 个频域字段，loss 独立 | 正式边界及探索脚本迁移 |
 | 日志、汇总命名和 run_id 不统一 | metrics.csv、summary.json，标识含数据 ID 和唯一后缀 | 历史目录原样保留 |
 | 无图像输出 | 最佳模型重建、逐通道绝对误差，裁剪只用于显示 | 正式对照图与分析 |
 | 仅在已有环境运行 | 从 YAML 独立重建验证，见[环境记录](environment.md) | 其他成员设备实测 |
@@ -22,7 +22,7 @@ git clone --recurse-submodules https://github.com/Yyhzzj/DSP-CAFE-Project.git
 cd DSP-CAFE-Project
 git fetch origin
 git branch -a
-git switch -c feature/models --no-track origin/feature/trainer
+git switch -c feature/models --no-track origin/main
 git submodule update --init --recursive
 git submodule status
 conda env create -f environment.yml
@@ -31,7 +31,7 @@ python -m pip check
 python scripts/check_environment.py
 ```
 
-上例仅用于交接 PR 合并前新建曾洢娜分支。其他成员替换个人分支名；合并后将起点替换为 origin/main。已有本地分支直接 git switch 到对应分支，已有远程分支用 `git switch --track origin/分支名`。不得重置他人工作。蔡雨含继续使用现有 feature/trainer。核对子模块提交 `e4bfb3309f81f7400a6dc18f8e38d464867c9fba`，不要编辑 third_party/CAFE。
+上例仅用于新建曾洢娜分支，其他成员替换个人分支名。已有本地分支直接 git switch 到对应分支，已有远程分支用 `git switch --track origin/分支名`。不得重置他人工作。蔡雨含在 feature/frequency-integration 完成本次集成。核对子模块提交 `e4bfb3309f81f7400a6dc18f8e38d464867c9fba`，不要编辑 third_party/CAFE。
 
 ## 谁从哪里开始
 
@@ -55,7 +55,13 @@ python scripts/check_environment.py
 
 ### 何宣仪 · feature/frequency-metrics
 
-负责一维频率机制实验、频谱分析及频段评价指标。阅读[评价入口](../metrics/README.md)和接口中 time_s、参考峰值约定。在 metrics/、experiments/E_frequency_analysis/ 和对应测试开发。复用 make_1d_coordinates 与 evaluate，使用实际 Hz，后续元数据传递需与蔡雨含协调。等待分频段定义与特征层接口评审，不改损失、模型或训练循环。补测已知频率信号、采样间隔、无参考峰值及零误差边界。
+负责一维频率机制实验、频谱分析及频段评价指标。阅读[评价入口](../metrics/README.md)和接口中 time_s、参考峰值约定。在 metrics/、experiments/E_frequency_analysis/ 和对应测试开发。复用 make_1d_coordinates 与 evaluate，使用实际 Hz，公共 Trainer 已传入采样率、网格及量程。等待正式频段参数与特征层接口评审，不改损失、模型或训练循环。补测已知频率信号、采样间隔、无参考峰值及零误差边界。
+
+## 启用与迁移频域评价
+
+各组员可复制[一维](../configs/smoke_frequency_signal.yaml)或[二维](../configs/smoke_frequency_image.yaml)配置，经 train.py 运行。只需在 evaluation 下配置 frequency，不单独创建评价子类。旧配置缺省或设置为 null 时保持原行为。指标含义见[评价说明](../metrics/README.md)。
+
+**后续待协调**　蔡雨含与何宣仪共同确认 E5/E6 的数据重放、历史产物兼容及迁移时间，再将临时 FrequencyTrainer 替换为公共 Trainer。先按 [E5 重放说明](../experiments/E_frequency_analysis/E5_REPLAY.md) 核对坐标及目标，再对齐相同权重的各频段指标、日志与 checkpoint。迁移前保留现有实验入口和专用配置，避免同一次评价重复计算 FFT。公共 smoke 的 1 Hz 正弦与合成 RGB 不用于替代 E5 数据。
 
 ## 首次提交与 PR
 
@@ -82,4 +88,4 @@ git commit -m "docs: clarify model registration"
 git push -u origin feature/models
 ```
 
-在 GitHub 的 Pull requests → New pull request 选择个人分支。交接 PR 未合并时可先以 feature/trainer 为对照发起草稿，等基线合入后改为 main 并复核差异。关联 Issue，说明接口变化、实际命令、通过与跳过项、未决依赖，交由相关成员审查。未经确认不合并。正式开放条件见[配置说明](../configs/README.md)。
+在 GitHub 的 Pull requests → New pull request 选择个人分支。以 main 为目标并复核差异。关联 Issue，说明接口变化、实际命令、通过与跳过项、未决依赖，交由相关成员审查。未经确认不合并。正式开放条件见[配置说明](../configs/README.md)。

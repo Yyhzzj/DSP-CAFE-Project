@@ -1,4 +1,4 @@
-# 第五阶段 · 公共训练框架
+# 公共训练框架与频域评价
 
 本阶段仅接受 kind=smoke。以下所有配置都是接口测试用例，不指定正式图片、模型规模、优化参数或复现目标。固定官方提交为 `e4bfb3309f81f7400a6dc18f8e38d464867c9fba`。
 
@@ -9,14 +9,27 @@
 ```powershell
 python -B train.py --config configs/smoke_tiny.yaml --device cpu
 python -B train.py --config configs/smoke_cafe.yaml --device auto
+python -B train.py --config configs/smoke_frequency_signal.yaml --device cpu
+python -B train.py --config configs/smoke_frequency_image.yaml --device cpu
 python -B -m unittest discover -s tests -v
 ```
 
 可选 `--device cpu|cuda|auto` 和 `--output-dir 路径` 覆盖 YAML。auto 优先 CUDA，显式指定不可用的 CUDA 会报错。--output-dir 设置根目录，程序再追加 kind 和 run_id。默认输出到 results/smoke 下带 UTC 时间、任务、模型、种子及随机后缀的独立目录。日志和权重均留在各次运行目录，重跑不覆盖。测试套件使用临时目录自动清理权重。
 
+## 频域评价预检
+
+新增两份候选配置均调用公共 Trainer。将上面两个频域命令的 cpu 换为 cuda 可检查 GPU。已有配置继续跳过 FFT。启用时在 evaluation.frequency 同时指定 boundaries、relative_energy_tol，详见[配置说明](../configs/README.md)和[字段定义](../metrics/README.md)。
+
+| 用例 | 数据和边界 | 本次 CPU / CUDA 末步 frequency_mse |
+|---|---|---|
+| smoke_frequency_signal | 128 点、128 Hz 采样的 1 Hz 正弦，10 和 25 Hz | 0.75092658 / 0.75092656 |
+| smoke_frequency_image | 8×12 归一化 RGB，归一化径向频率 1/3 和 2/3 | 0.08387039 / 0.08387039 |
+
+两组 TinyMLP 每次更新 5 步，评价步为 0、2、4、5。每次评价只做一次模型前向。频域评价计入评价耗时，不参与梯度、损失或最佳步选择。对照三段 mse_contribution 之和与 mse，并检查 parseval_error、config.yaml 重载及两份权重的指标。上述结果仅用于连通性检查。
+
 ## 配置与输入
 
-[小网络配置](../configs/smoke_tiny.yaml)和[官方配置](../configs/smoke_cafe.yaml)列出完整字段。只支持两个测试入口，没有正式模型工厂。严格检查字段、维度、数值范围、选项及文件存在性。正式模板 configs/template.yaml 仍保留待定项，不能直接传给本入口。
+[小网络配置](../configs/smoke_tiny.yaml)和[官方配置](../configs/smoke_cafe.yaml)展示基础字段。只支持两个测试模型，没有正式模型工厂。严格检查字段、维度、数值范围、选项及文件存在性。正式模板 configs/template.yaml 仍保留待定项，不能直接传给本入口。
 
 - experiment 指定 kind、experiment_name、seed 和 task_type。种子为 32 位无符号整数。在生成数据和构造模型前设定 Python、NumPy、torch CPU 与 CUDA 种子，关闭 cuDNN benchmark 并设 deterministic。不同硬件、软件或非确定性算子仍可能造成数值差异。
 - model 指定 name、input_dim、output_dim 和 params。注册名为 tiny_mlp 和 official_cafe，隐藏宽度等构造参数放在 params。官方配置额外记录 RFF、Chebyshev、乘法分支及主干参数。适配层仅添加和移除第 0 维，直接调用上游 CAFE_Net（CAFE+ 结构）。
@@ -51,12 +64,12 @@ step=0 为初始评价，不更新。每次训练切回 train 模式，清梯度
 |---|---|
 | config.yaml | 应用命令行覆盖与自动选卡后的配置，可重新传入入口 |
 | environment.json | 实际设备、请求设备、GPU、软件及 CUDA 构建版本、Git 提交与运行前工作区状态、子模块提交、模型类和参数量 |
-| metrics.csv | step、loss、train_mse、mse、psnr、psnr_reason、learning_rate、elapsed_time，每次评价刷新。loss 直接调用当前 criterion，频段指标留空 |
+| metrics.csv | step、loss、train_mse、mse、psnr、psnr_reason、learning_rate、elapsed_time，每次评价刷新。loss 直接调用当前 criterion，频域关闭时三个预留字段留空，开启时写入全部 18 个频域字段 |
 | summary.json | run_id、状态、实际更新数、种子、模型及数据标识、损失、参数量、Git 版本与清洁状态、耗时、selection、best 与 final。有参考峰值且 MSE 为零时，PSNR 在计算和 CSV 中为正无穷，汇总写入 `psnr=null` 和 `psnr_reason="mse_zero"`。信号缺少参考峰值时仍记录 `no_reference_peak` |
 | best_model.pth / last_model.pth | 模型、优化器及调度器状态，step、seed、metrics 和 model_config，先写临时文件再替换 |
 | reconstruction.png / residual.png | 使用与 best_model.pth 同一评价点的预测，显示规则见[结果说明](../results/README.md) |
 
-适用于本阶段的两个内置配置，使用可信的本地 checkpoint 做末步推理：
+适用于公共入口的内置 smoke 配置，使用可信的本地 checkpoint 做末步推理：
 
 ```python
 from pathlib import Path

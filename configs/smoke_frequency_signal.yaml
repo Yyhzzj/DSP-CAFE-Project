@@ -1,0 +1,39 @@
+# Smoke test only. These values are not formal experiment settings.
+experiment:
+  kind: smoke
+  experiment_name: freq_signal
+  seed: 42
+  task_type: signal
+model:
+  name: tiny_mlp
+  input_dim: 1
+  output_dim: 1
+  params:
+    hidden_features: 16
+data:
+  data_id: sine_1hz
+  n: 128
+  sample_rate_hz: 128.0
+training:
+  num_steps: 5
+  learning_rate: 0.01
+  optimizer: adam
+  weight_decay: 0.0
+  scheduler: cosine
+  grad_clip: 1.0
+  log_interval: 2
+loss:
+  name: mse
+  params: {}
+evaluation:
+  metrics: [mse, psnr]
+  reference_peak: null
+  frequency:
+    boundaries: [10.0, 25.0]
+    relative_energy_tol: 1.0e-12
+output:
+  root: results
+  save_checkpoint: true
+  save_images: false
+device:
+  device: auto

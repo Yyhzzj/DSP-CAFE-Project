@@ -103,6 +103,15 @@ class Trainer:
             "trainable_parameters": sum(p.numel() for p in self.model.parameters() if p.requires_grad),
             "total_parameters": sum(p.numel() for p in self.model.parameters()),
         }
+        if self.config["evaluation"].get("frequency") is not None:
+            # Record fixed conventions only. All tunable values live in config.yaml.
+            metadata["frequency_convention"] = {
+                "boundary_unit": "Hz" if self.task == "signal" else "normalized_radial_frequency",
+                "radius": "abs(f)" if self.task == "signal" else "hypot(fy,fx)/sqrt(0.5)",
+                "fft_norm": "ortho", "spectrum": "full_complex_unshifted",
+                "bands": ["[0,b1)", "[b1,b2)", "[b2,+inf)"],
+                "boundary_rule": "compare against b * (1 - 8 * float64_eps)",
+            }
         path.mkdir(parents=True, exist_ok=False)
         self.output_dir = path
         snapshot = {**self.config, "device": {"device": device.type}}
@@ -152,7 +161,10 @@ class Trainer:
         prediction = self.model(coords)
         metrics = evaluate(prediction, target, task_type=self.task,
                            normalize=self.data.get("normalize", False),
-                           reference_peak=self.config["evaluation"]["reference_peak"])
+                           reference_peak=self.config["evaluation"]["reference_peak"],
+                           sample_rate_hz=self.data.get("sample_rate_hz"),
+                           grid_shape=self.data.get("grid_shape"),
+                           frequency=self.config["evaluation"].get("frequency"))
         metrics["loss"] = self._objective(prediction, target).item()
         return metrics, prediction
 

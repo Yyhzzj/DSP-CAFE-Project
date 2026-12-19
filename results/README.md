@@ -11,6 +11,14 @@
 | best_model.pth、last_model.pth | 默认保存最佳评价点与末步权重、优化器、调度器、步数、种子等 |
 | reconstruction.png、residual.png | 默认只为二维任务保存，使用与 best_model.pth 一致的最佳评价点预测（最高 PSNR，同分取最早一步），关闭权重保存时仍按此规则选图，尺寸为实际 grid_shape |
 
+## 频域评价记录
+
+- 唯一可重放配置是 config.yaml 中的 evaluation.frequency 及既有任务和数据字段。公共入口不读取或写入独立的 frequency_config.json。启用时 summary.json 和 environment.json 的 frequency_convention 记录派生单位、半径、频带规则及完整双边 FFT 的 ortho 归一化，仅供追溯。
+- 关闭时 metrics.csv 保持旧版 11 列，其中 low_freq_error、mid_freq_error、high_freq_error 为空。启用时共 26 列，包括[18 个频域字段](../metrics/README.md)。一次运行中列名固定。空频段的段均值、零误差的能量占比及目标能量过小的相对误差写为 CSV 空值和 JSON null，checkpoint 中保留 None。
+- summary.json 的 best、final 和 checkpoint 的 metrics 保存对应评价点结果。用 step 与 CSV 对齐。零 MSE 的无穷 PSNR 沿用原有 JSON 空值及 mse_zero 原因。一维无参考峰值时仍为 no_reference_peak。
+
+## 图像与计时
+
 显示时先把预测和目标还原到单位量程。重建图显示预测，残差图逐 RGB 通道计算绝对误差 `abs(prediction01-target01)`，无逐图拉伸。两图各自裁剪到 [0,1]，乘 255 四舍五入为 uint8，0 为黑，误差达到 1 的通道饱和。评价在裁剪前完成。elapsed_time 为累计训练与评价耗时，异常时截止最后记录点，wall_time 另计循环及文件输出耗时。
 
 经审查可提交轻量 CSV、JSON、配置和说明。大型权重、数据和中间文件不入库。使用 Google Drive 时记录共享路径及校验值，移除密钥和私人路径。
