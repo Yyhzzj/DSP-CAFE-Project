@@ -11,6 +11,8 @@ from unittest.mock import patch
 
 import torch
 
+from experiments.E_frequency_analysis.e5_data_replay import E5_DATA_IDS
+from experiments.E_frequency_analysis.smoke_frequency_trainer import make_config as make_e5_config
 from metrics import evaluate
 from metrics.frequency_metrics import BANDS, compute_frequency_metrics
 from train import prepare
@@ -31,6 +33,23 @@ class FrequencyIntegrationTests(unittest.TestCase):
         cfg["device"]["device"] = device
         cfg["output"]["root"] = str(self.root)
         return cfg
+
+    def check_e5_rejected(self, task):
+        cfg = make_e5_config(task)
+        data_id = E5_DATA_IDS[task]
+        cfg["data"]["data_id"] = data_id
+        validate_config(cfg)  # The dedicated E5 replay path shares this validator.
+        with self.assertRaises(ValueError) as error:
+            prepare(cfg)
+        message = str(error.exception)
+        self.assertIn(data_id, message)
+        self.assertIn("experiments.E_frequency_analysis.smoke_frequency_trainer --replay", message)
+
+    def test_public_prepare_rejects_e5_signal(self):
+        self.check_e5_rejected("signal")
+
+    def test_public_prepare_rejects_e5_image(self):
+        self.check_e5_rejected("image")
 
     def test_legacy_and_null_skip_fft(self):
         with patch("torch.fft.fftn", side_effect=AssertionError("unexpected FFT")), \

@@ -4,6 +4,8 @@
 
 ## 可选频域评价
 
+公共 smoke 配置的 `data.data_id` 请避开 E5 专用前缀 `e5_`。即使关闭频域评价，公共 `train.py` 也会拒绝这些 ID。已有 E5 结果请使用[专用重放入口](../docs/training_smoke.md#e5-专用数据重放)。
+
 在原有 evaluation 中添加 frequency 即可整套启用，一级字段仍为八段。以下为[一维 smoke](smoke_frequency_signal.yaml) 的候选值。
 
 ```yaml

@@ -27,6 +27,16 @@ python -B -m unittest discover -s tests -v
 
 两组 TinyMLP 每次更新 5 步，评价步为 0、2、4、5。每次评价只做一次模型前向。频域评价计入评价耗时，不参与梯度、损失或最佳步选择。对照三段 mse_contribution 之和与 mse，并检查 parseval_error、config.yaml 重载及两份权重的指标。上述结果仅用于连通性检查。
 
+## E5 专用数据重放
+
+一维混合信号 `e5_mix_3_15_40_v1` 和二维图像 `e5_coordinate_rgb_v1` 使用独立的数据生成规则。通用 `validate_config()` 仍接受这些 ID。公共 `prepare()` 调用 `smoke_data()` 时会在生成数据前拒绝所有以 `e5_` 开头的 ID，避免用公共测试目标替代 E5 目标。
+
+将 `RUN_DIRECTORY` 替换为包含 `config.yaml`、`data_recipe.json`、`frequency_config.json` 和 `replay_reference.pt` 的原始运行目录。以下命令仅校验坐标和目标，去掉 `--verify-only` 可继续重放训练。详见 [E5 重放说明](../experiments/E_frequency_analysis/E5_REPLAY.md)。
+
+```powershell
+python -B -m experiments.E_frequency_analysis.smoke_frequency_trainer --replay "RUN_DIRECTORY" --verify-only
+```
+
 ## 配置与输入
 
 [小网络配置](../configs/smoke_tiny.yaml)和[官方配置](../configs/smoke_cafe.yaml)展示基础字段。只支持两个测试模型，没有正式模型工厂。严格检查字段、维度、数值范围、选项及文件存在性。正式模板 configs/template.yaml 仍保留待定项，不能直接传给本入口。
