@@ -1,6 +1,6 @@
 # 公共接口设计
 
-数据模块、[公共训练循环及基础评价](training_smoke.md)已完成小规模验证。已有最小注册入口，支持可选频域评价。五种正式模型与 FFT Loss 仍待实现，正式频段参数待全组评审。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
+数据模块、[公共训练循环及基础评价](training_smoke.md)已完成小规模验证。注册入口支持 MSE 与均匀权重 FFT Loss。频域评价可选，五种正式模型与正式频段参数待全组评审。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
 
 | 任务 | coords | prediction 与 target | 必须随样本保留 |
 |---|---|---|---|
@@ -37,7 +37,7 @@
 
 ## 损失模块
 
-[losses/__init__.py](../losses/__init__.py) 的 `build_loss(name, params)` 只构造 mse。Trainer._objective 在训练和评价时统一通过 `loss_inputs` 适配预测和目标。当前 MSE 使用 flat。后续实现可在 criterion 上声明 `input_layout` 为 signal 或 image，由该入口转置或调用支持自动求导的 restore_image，损失内部禁止再次调整布局。该机制仅做布局转换。
+[losses/__init__.py](../losses/__init__.py) 的 `build_loss(name, params)` 构造 `mse` 或 `fft`。MSE 用空参数和 flat 布局。FFT 的 `loss.params.input_layout` 取 `signal` 或 `image`。Trainer._objective 在训练和评价时统一通过 `loss_inputs` 将两输入按声明的布局转换，保留自动求导。FFT Loss 直接使用转换后的布局。
 
 `loss = criterion(prediction, target)` 返回同设备 float32 标量，训练时保留到预测的梯度。两输入必须同形、同设备、同 dtype，拒绝隐式广播。训练框架负责校验顺序、完整性及采样间隔，按损失所需布局对两者做完全相同的变换，负责清梯度、反传和更新。损失模块只负责目标函数与归约，不自行猜测 H、W 或重排样本。
 
@@ -49,7 +49,9 @@
 
 频域设计采用完整复数 FFT、`norm="ortho"`，不对通道或批次变换。只接受完整等间距网格，乱序须先按已知索引无损还原，缺点、重复点、随机子集或非均匀采样均拒绝。允许分块前向后按原序拼全且保留梯度。对照实验的 MSE 使用同一完整网格。
 
-后续验收先比较无权频谱差的模平方总和与空间残差平方总和，再同时除以相同的标量总数，结果应与 MSE 在浮点容差内相等。覆盖奇偶长度、非方形和多通道。频率权重、组合系数、权重归一化与容差 TODO，本轮没有实现损失。
+无权频谱差的模平方总和等于空间残差平方总和。分别除以相同的标量总数，损失值与对预测的梯度均应在浮点容差内与 MSE 一致。测试覆盖奇偶长度、非方形和多通道。
+
+固定频率权重可通过 `FFTLoss(input_layout, weight=weight, mix=λ)` 在 Python 中预检。`weight` 的形状是 [N] 或 [H,W]，频点顺序与未移位的完整双边 FFT 一致。权重必须有限、非负，且至少一个频点权重大于零。模块将其归一化至均值 1，并计算 (1−λ)MSE + λLfreq。正式频段、权重、λ 及加权 YAML 接入待评审。详见[损失接入](../losses/README.md)。
 
 ## 评价模块
 
