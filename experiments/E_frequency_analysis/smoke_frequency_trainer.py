@@ -4,6 +4,15 @@
 The shared Trainer, configuration validator and model
 registry are reused without modifying their source files.
 """
+import argparse
+
+from experiments.E_frequency_analysis.e5_data_replay import (
+    E5_DATA_IDS,
+    E5_BOUNDARIES,
+    save_replay_files,
+    replay_saved_inputs,
+    load_replay_boundaries,
+)
 
 import csv
 import json
@@ -261,6 +270,8 @@ def check_saved_files(path):
     required = (
         "config.yaml",
         "frequency_config.json",
+        "data_recipe.json",
+        "replay_reference.pt",
         "environment.json",
         "metrics.csv",
         "summary.json",
@@ -312,12 +323,30 @@ def check_saved_files(path):
     print("Saved files and CSV schema: PASS")
 
 
-def run_task(task_type):
+def run_task(
+    task_type,
+    *,
+    config=None,
+    replay_inputs=None,
+    frequency_boundaries=None,
+):
 
-    config = make_config(task_type)
+    if config is None:
 
-    # Prove that the original shared config schema
-    # still accepts the smoke experiment.
+        config = make_config(task_type)
+
+        # Only E5 uses the custom data IDs.
+        # Other experiments retain existing defaults.
+        config["data"]["data_id"] = (
+            E5_DATA_IDS[task_type]
+        )
+
+    if config["experiment"]["task_type"] != task_type:
+        raise ValueError("Task type mismatch")
+
+    if config["data"]["data_id"] != E5_DATA_IDS[task_type]:
+        raise ValueError("Invalid E5 data ID")
+
     validate_config(config)
 
     seed_everything(config["experiment"]["seed"])
@@ -336,12 +365,36 @@ def run_task(task_type):
         lr=config["training"]["learning_rate"],
     )
 
-    if task_type == "signal":
+    if replay_inputs is not None:
+
+        coords, target = replay_inputs
+
+    elif task_type == "signal":
+
         coords, target = make_signal()
-        boundaries = (10.0, 25.0)
-    else:
+
+    elif task_type == "image":
+
         coords, target = make_image()
-        boundaries = (1 / 3, 2 / 3)
+
+    else:
+
+        raise ValueError("Unknown task type")
+
+    boundaries = (
+        frequency_boundaries
+        if frequency_boundaries is not None
+        else E5_BOUNDARIES[task_type]
+    )
+
+    # Capture the actual inputs before training.
+    reference_coords = (
+        coords.detach().cpu().clone()
+    )
+
+    reference_target = (
+        target.detach().cpu().clone()
+    )
 
     trainer = FrequencyTrainer(
         model=model,
@@ -353,11 +406,28 @@ def run_task(task_type):
 
     history = trainer.fit(coords, target)
 
+    # Save the original training inputs, not a later
+    # approximation of them.
+    save_replay_files(
+        trainer.output_dir,
+        config,
+        reference_coords,
+        reference_target,
+    )
+
     check_history(history)
     check_saved_files(trainer.output_dir)
 
+    # Verify replay using files read back from disk.
+    replay_saved_inputs(trainer.output_dir)
+
     if task_type == "image":
-        for name in ("reconstruction.png", "residual.png"):
+
+        for name in (
+            "reconstruction.png",
+            "residual.png",
+        ):
+
             assert (
                 trainer.output_dir / name
             ).is_file()
@@ -377,10 +447,68 @@ def run_task(task_type):
         )
 
     print(f"Output: {trainer.output_dir}")
-    print(f"{task_type.upper()} INTEGRATION: PASSED")
+
+    print(
+        f"{task_type.upper()} INTEGRATION: PASSED"
+    )
 
 
 def main():
+
+    parser = argparse.ArgumentParser(
+        description="E5 frequency integration smoke test"
+    )
+
+    parser.add_argument(
+        "--replay",
+        type=str,
+        default=None,
+        help="Replay an existing E5 run directory",
+    )
+
+    parser.add_argument(
+        "--verify-only",
+        action="store_true",
+        help="Verify saved input replay without training",
+    )
+
+    args = parser.parse_args()
+
+    if args.verify_only and args.replay is None:
+
+        parser.error(
+            "--verify-only requires --replay"
+        )
+
+    if args.replay is not None:
+
+        config, coords, target = (
+            replay_saved_inputs(args.replay)
+        )
+
+        task_type = (
+            config["experiment"]["task_type"]
+        )
+
+        boundaries = load_replay_boundaries(
+            args.replay,
+            task_type,
+        )
+
+        if args.verify_only:
+
+            print("E5 DATA REPLAY: PASSED")
+            return
+
+        run_task(
+            task_type,
+            config=config,
+            replay_inputs=(coords, target),
+            frequency_boundaries=boundaries,
+        )
+
+        print("E5 TRAINING REPLAY: PASSED")
+        return
 
     run_task("signal")
     run_task("image")
@@ -388,7 +516,6 @@ def main():
     print("\n" + "=" * 60)
     print("E5 FREQUENCY INTEGRATION SMOKE: PASSED")
     print("=" * 60)
-
 
 if __name__ == "__main__":
     main()

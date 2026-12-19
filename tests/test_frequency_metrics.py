@@ -263,16 +263,19 @@ class FrequencyMetricsTests(unittest.TestCase):
         )
 
     # T07
+        # T07
     def test_07_odd_even_masks(self):
 
         for n in (63, 64, 127, 128, 1023, 1024):
 
             with self.subTest(n=n):
 
-                frequencies, masks = make_1d_frequency_masks(
-                    n,
-                    1024.0,
-                    boundaries_hz=SIGNAL_BANDS,
+                frequencies, masks = (
+                    make_1d_frequency_masks(
+                        n,
+                        1024.0,
+                        boundaries_hz=SIGNAL_BANDS,
+                    )
                 )
 
                 self.assertEqual(
@@ -289,25 +292,33 @@ class FrequencyMetricsTests(unittest.TestCase):
                     bool((coverage == 1).all())
                 )
 
-                # Verify exact boundary behavior when
-                # the boundary lies on a frequency bin.
-                self.assertTrue(
-                    bool(
-                        (
-                            masks["low"]
-                            == (frequencies.abs() < 10)
-                        ).all()
-                    )
+                # Independent integer reference:
+                # |f_k| = |k| * fs / n
+                indices = torch.arange(n)
+
+                abs_bins = torch.minimum(
+                    indices,
+                    n - indices,
                 )
 
-                self.assertTrue(
-                    bool(
-                        (
-                            masks["high"]
-                            == (frequencies.abs() >= 25)
-                        ).all()
+                scaled = abs_bins * 1024
+
+                expected = {
+                    "low": scaled < 10 * n,
+                    "mid": (
+                        (scaled >= 10 * n)
+                        & (scaled < 25 * n)
+                    ),
+                    "high": scaled >= 25 * n,
+                }
+
+                for band in BANDS:
+                    self.assertTrue(
+                        torch.equal(
+                            masks[band],
+                            expected[band],
+                        )
                     )
-                )
 
     # T08
     def test_08_empty_bands(self):
@@ -626,6 +637,480 @@ class FrequencyMetricsTests(unittest.TestCase):
                     places=9,
                 )
 
+        # T14
+    def test_14_signal_boundary_roundoff(self):
+
+        # N=56, fs=80:
+        # theoretical bin 7 = 10 Hz.
+        #
+        # N=39, fs=65:
+        # theoretical bin 15 = 25 Hz.
+        cases = (
+            (56, 80, 7, "mid"),
+            (39, 65, 15, "high"),
+        )
+
+        for n, fs, k, expected_band in cases:
+
+            with self.subTest(n=n, fs=fs, k=k):
+
+                _, masks = make_1d_frequency_masks(
+                    n,
+                    fs,
+                    boundaries_hz=SIGNAL_BANDS,
+                )
+
+                # Positive and negative frequencies.
+                for index in (k, n - k):
+
+                    self.assertTrue(
+                        bool(masks[expected_band][index])
+                    )
+
+                    for band in BANDS:
+                        if band != expected_band:
+                            self.assertFalse(
+                                bool(masks[band][index])
+                            )
+
+                # Test every frequency bin against
+                # the independent integer reference.
+                indices = torch.arange(n)
+
+                abs_bins = torch.minimum(
+                    indices,
+                    n - indices,
+                )
+
+                scaled = abs_bins * fs
+
+                expected = {
+                    "low": scaled < 10 * n,
+                    "mid": (
+                        (scaled >= 10 * n)
+                        & (scaled < 25 * n)
+                    ),
+                    "high": scaled >= 25 * n,
+                }
+
+                for band in BANDS:
+                    self.assertTrue(
+                        torch.equal(
+                            masks[band],
+                            expected[band],
+                        )
+                    )
+
+                # Verify that residual energy at the
+                # boundary is assigned to the correct band.
+                t = (
+                    torch.arange(
+                        n,
+                        dtype=torch.float64,
+                    ) / fs
+                ).reshape(-1, 1)
+
+                frequency = k * fs / n
+
+                target = torch.sin(
+                    2 * math.pi * frequency * t
+                )
+
+                metrics = self.signal_metrics(
+                    torch.zeros_like(target),
+                    target,
+                    fs=fs,
+                )
+
+                self.assertAlmostEqual(
+                    metrics[
+                        f"{expected_band}_error_share"
+                    ],
+                    1.0,
+                    places=10,
+                )
+
+    # T15
+    def test_15_boundary_tolerance_is_small(self):
+
+        n = 1024
+        fs = 1024.0
+
+        # Frequency bins are 10 and 25 Hz,
+        # both genuinely below the shifted boundaries.
+        _, masks = make_1d_frequency_masks(
+            n,
+            fs,
+            boundaries_hz=(
+                10.0 + 1e-10,
+                25.0 + 1e-10,
+            ),
+        )
+
+        self.assertTrue(bool(masks["low"][10]))
+        self.assertTrue(bool(masks["mid"][25]))
+
+        # Move the boundaries slightly below the bins.
+        _, masks = make_1d_frequency_masks(
+            n,
+            fs,
+            boundaries_hz=(
+                10.0 - 1e-10,
+                25.0 - 1e-10,
+            ),
+        )
+
+        self.assertTrue(bool(masks["mid"][10]))
+        self.assertTrue(bool(masks["high"][25]))
+
+    # T16
+    def test_16_image_boundary_roundoff(self):
+
+        # On a 6x6 grid:
+        # radius(1,1) = 1/3
+        # radius(2,2) = 2/3
+        h, w = 6, 6
+
+        radius, masks = make_2d_frequency_masks(
+            (h, w),
+            boundaries=IMAGE_BANDS,
+        )
+
+        self.assertAlmostEqual(
+            radius[1, 1].item(),
+            1.0 / 3.0,
+            places=14,
+        )
+
+        self.assertAlmostEqual(
+            radius[2, 2].item(),
+            2.0 / 3.0,
+            places=14,
+        )
+
+        # Test all positive/negative combinations.
+        for y in (1, 5):
+            for x in (1, 5):
+                self.assertTrue(
+                    bool(masks["mid"][y, x])
+                )
+
+        for y in (2, 4):
+            for x in (2, 4):
+                self.assertTrue(
+                    bool(masks["high"][y, x])
+                )
+
+        # Independent integer reference:
+        # radius^2 = 2 * (kx^2 + ky^2) / 36
+        indices = torch.arange(6)
+
+        abs_bins = torch.minimum(
+            indices,
+            6 - indices,
+        )
+
+        yy, xx = torch.meshgrid(
+            abs_bins,
+            abs_bins,
+            indexing="ij",
+        )
+
+        scaled_radius_square = (
+            2 * (xx.square() + yy.square())
+        )
+
+        expected = {
+            "low": scaled_radius_square < 4,
+            "mid": (
+                (scaled_radius_square >= 4)
+                & (scaled_radius_square < 16)
+            ),
+            "high": scaled_radius_square >= 16,
+        }
+
+        for band in BANDS:
+            self.assertTrue(
+                torch.equal(
+                    masks[band],
+                    expected[band],
+                )
+            )
+
+    # T17
+    @unittest.skipUnless(
+        torch.cuda.is_available(),
+        "CUDA unavailable",
+    )
+    def test_17_boundary_masks_cpu_cuda_exact(self):
+
+        for n, fs in (
+            (56, 80.0),
+            (39, 65.0),
+            (1024, 1024.0),
+        ):
+
+            cpu_f, cpu_masks = (
+                make_1d_frequency_masks(
+                    n,
+                    fs,
+                    boundaries_hz=SIGNAL_BANDS,
+                    device="cpu",
+                )
+            )
+
+            gpu_f, gpu_masks = (
+                make_1d_frequency_masks(
+                    n,
+                    fs,
+                    boundaries_hz=SIGNAL_BANDS,
+                    device="cuda",
+                )
+            )
+
+            self.assertTrue(
+                torch.equal(cpu_f, gpu_f.cpu())
+            )
+
+            for band in BANDS:
+                self.assertTrue(
+                    torch.equal(
+                        cpu_masks[band],
+                        gpu_masks[band].cpu(),
+                    )
+                )
+
+        for shape in (
+            (6, 6),
+            (12, 12),
+            (7, 9),
+            (8, 12),
+            (16, 24),
+        ):
+
+            cpu_r, cpu_masks = (
+                make_2d_frequency_masks(
+                    shape,
+                    boundaries=IMAGE_BANDS,
+                    device="cpu",
+                )
+            )
+
+            gpu_r, gpu_masks = (
+                make_2d_frequency_masks(
+                    shape,
+                    boundaries=IMAGE_BANDS,
+                    device="cuda",
+                )
+            )
+
+            self.assertTrue(
+                torch.equal(cpu_r, gpu_r.cpu())
+            )
+
+            for band in BANDS:
+                self.assertTrue(
+                    torch.equal(
+                        cpu_masks[band],
+                        gpu_masks[band].cpu(),
+                    )
+                )
+
+        # T18
+    def test_18_invalid_frequency_parameter_types(self):
+
+        invalid_rates = (
+            True,
+            False,
+            "1024",
+            None,
+            float("nan"),
+            float("inf"),
+            torch.tensor(1024.0),
+        )
+
+        for fs in invalid_rates:
+
+            with self.subTest(sample_rate=fs):
+
+                with self.assertRaises(ValueError):
+
+                    make_1d_frequency_masks(
+                        1024,
+                        fs,
+                        boundaries_hz=SIGNAL_BANDS,
+                    )
+
+        invalid_boundaries = (
+            None,
+            10,
+            "10",
+            (True, 25.0),
+            ("10", 25.0),
+            (10.0, float("nan")),
+            (10.0, float("inf")),
+            (10.0,),
+        )
+
+        for boundaries in invalid_boundaries:
+
+            with self.subTest(boundaries=boundaries):
+
+                with self.assertRaises(ValueError):
+
+                    make_1d_frequency_masks(
+                        1024,
+                        1024.0,
+                        boundaries_hz=boundaries,
+                    )
+
+        invalid_shapes = (
+            None,
+            8,
+            "88",
+            (True, 8),
+            (8.0, 8),
+            (8,),
+            (8, 8, 3),
+        )
+
+        for shape in invalid_shapes:
+
+            with self.subTest(shape=shape):
+
+                with self.assertRaises(ValueError):
+
+                    make_2d_frequency_masks(
+                        shape,
+                        boundaries=IMAGE_BANDS,
+                    )
+
+    # T19
+    def test_19_invalid_evaluation_parameter_types(self):
+
+        prediction = self.target.clone()
+        target = self.target
+
+        for tolerance in (
+            True,
+            False,
+            "1e-12",
+            None,
+            float("nan"),
+            float("inf"),
+            -1.0,
+            1.0,
+        ):
+
+            with self.subTest(tolerance=tolerance):
+
+                with self.assertRaises(ValueError):
+
+                    compute_frequency_metrics(
+                        prediction,
+                        target,
+                        task_type="signal",
+                        sample_rate_hz=self.fs,
+                        boundaries=SIGNAL_BANDS,
+                        relative_energy_tol=tolerance,
+                    )
+
+        for normalize in (
+            0,
+            1,
+            "false",
+            None,
+        ):
+
+            with self.subTest(normalize=normalize):
+
+                with self.assertRaises(ValueError):
+
+                    compute_frequency_metrics(
+                        prediction,
+                        target,
+                        task_type="signal",
+                        sample_rate_hz=self.fs,
+                        boundaries=SIGNAL_BANDS,
+                        normalize=normalize,
+                    )
+
+        for task_type in (
+            None,
+            True,
+            1,
+            "unknown",
+        ):
+
+            with self.subTest(task=task_type):
+
+                with self.assertRaises(ValueError):
+
+                    compute_frequency_metrics(
+                        prediction,
+                        target,
+                        task_type=task_type,
+                        sample_rate_hz=self.fs,
+                        boundaries=SIGNAL_BANDS,
+                    )
+
+    # T20
+    def test_20_relative_energy_overflow(self):
+
+        # Both inputs are finite.
+        # Their squared energies remain representable,
+        # but the ratio of error to target energy
+        # exceeds the float64 range.
+        target = torch.full(
+            (8, 1),
+            1e-150,
+            dtype=torch.float64,
+        )
+
+        prediction = torch.full(
+            (8, 1),
+            1e150,
+            dtype=torch.float64,
+        )
+
+        with self.assertRaisesRegex(
+            FloatingPointError,
+            "low_relative_energy_error",
+        ):
+
+            compute_frequency_metrics(
+                prediction,
+                target,
+                task_type="signal",
+                sample_rate_hz=1024.0,
+                boundaries=SIGNAL_BANDS,
+                relative_energy_tol=0.0,
+            )
+
+    # T21
+    def test_21_total_energy_overflow(self):
+
+        # Finite input, non-finite squared error.
+        target = torch.zeros(
+            (8, 1),
+            dtype=torch.float64,
+        )
+
+        prediction = torch.full(
+            (8, 1),
+            1e200,
+            dtype=torch.float64,
+        )
+
+        with self.assertRaises(FloatingPointError):
+
+            compute_frequency_metrics(
+                prediction,
+                target,
+                task_type="signal",
+                sample_rate_hz=1024.0,
+                boundaries=SIGNAL_BANDS,
+            )
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

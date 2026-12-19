@@ -13,19 +13,55 @@ from torch import Tensor
 
 BANDS = ("low", "mid", "high")
 
+def _finite_real(value, name):
+    """Accept finite native real numbers only.
+
+    Reject booleans, numeric strings, tensors,
+    and other implicitly convertible objects.
+    """
+
+    if type(value) not in (int, float):
+        raise ValueError(
+            f"{name} must be a real number"
+        )
+
+    try:
+        result = float(value)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError(
+            f"{name} must be finite"
+        ) from exc
+
+    if not math.isfinite(result):
+        raise ValueError(
+            f"{name} must be finite"
+        )
+
+    return result
 
 def _validate_boundaries(boundaries, upper_limit):
-    """Validate two ordered frequency boundaries."""
+    """Validate two ordered finite frequency boundaries."""
 
-    if len(boundaries) != 2:
-        raise ValueError("Exactly two band boundaries are required")
+    if (
+        not isinstance(boundaries, (tuple, list))
+        or len(boundaries) != 2
+    ):
+        raise ValueError(
+            "Exactly two band boundaries are required"
+        )
 
-    low, high = map(float, boundaries)
+    low = _finite_real(
+        boundaries[0],
+        "low boundary",
+    )
+
+    high = _finite_real(
+        boundaries[1],
+        "high boundary",
+    )
 
     if not (
-        math.isfinite(low)
-        and math.isfinite(high)
-        and 0 < low < high < upper_limit
+        0 < low < high < upper_limit
     ):
         raise ValueError(
             "Expected 0 < low < high < upper_limit"
@@ -35,17 +71,34 @@ def _validate_boundaries(boundaries, upper_limit):
 
 
 def _make_masks(frequency_radius, boundaries):
-    """Partition a frequency grid into three disjoint bands."""
+    """Partition a frequency grid into three disjoint bands.
+
+    Points within a small float64 roundoff tolerance
+    below a boundary are assigned to the upper band.
+
+    The effective thresholds remain ordered, ensuring
+    that masks are disjoint and exhaustive.
+    """
 
     low, high = boundaries
 
+    eps = torch.finfo(frequency_radius.dtype).eps
+    tolerance_factor = 8.0 * eps
+
+    below_low = (
+        frequency_radius
+        < low * (1.0 - tolerance_factor)
+    )
+
+    below_high = (
+        frequency_radius
+        < high * (1.0 - tolerance_factor)
+    )
+
     return {
-        "low": frequency_radius < low,
-        "mid": (
-            (frequency_radius >= low)
-            & (frequency_radius < high)
-        ),
-        "high": frequency_radius >= high,
+        "low": below_low,
+        "mid": (~below_low) & below_high,
+        "high": ~below_high,
     }
 
 
@@ -58,6 +111,10 @@ def make_1d_frequency_masks(
 ):
     """Build 1D full-spectrum masks in physical Hz.
 
+    Frequency coordinates and masks are constructed
+    on CPU in float64 for consistent boundary handling,
+    then transferred to the requested device.
+
     Returns:
         frequencies: [N], signed frequency coordinates.
         masks: three boolean tensors of shape [N].
@@ -66,11 +123,14 @@ def make_1d_frequency_masks(
     if not isinstance(n, int) or isinstance(n, bool) or n < 1:
         raise ValueError("n must be a positive integer")
 
-    fs = float(sample_rate_hz)
+    fs = _finite_real(
+        sample_rate_hz,
+        "sample_rate_hz",
+    )
 
-    if not math.isfinite(fs) or fs <= 0:
+    if fs <= 0:
         raise ValueError(
-            "sample_rate_hz must be finite and positive"
+            "sample_rate_hz must be positive"
         )
 
     boundaries = _validate_boundaries(
@@ -82,7 +142,7 @@ def make_1d_frequency_masks(
         n,
         d=1.0 / fs,
         dtype=torch.float64,
-        device=device,
+        device="cpu",
     )
 
     masks = _make_masks(
@@ -90,7 +150,13 @@ def make_1d_frequency_masks(
         boundaries,
     )
 
-    return frequencies, masks
+    return (
+        frequencies.to(device=device),
+        {
+            band: mask.to(device=device)
+            for band, mask in masks.items()
+        },
+    )
 
 
 def make_2d_frequency_masks(
@@ -104,12 +170,19 @@ def make_2d_frequency_masks(
     Spatial frequencies use cycles/pixel.
     The radial denominator is sqrt(0.5^2 + 0.5^2).
 
+    Frequency coordinates and masks are constructed
+    on CPU in float64, then transferred to the
+    requested device.
+
     Returns:
         radius: [H,W], normalized radial frequencies.
         masks: three boolean tensors of shape [H,W].
     """
 
-    if len(grid_shape) != 2:
+    if (
+        not isinstance(grid_shape, (tuple, list))
+        or len(grid_shape) != 2
+    ):
         raise ValueError("Expected grid_shape=(H,W)")
 
     h, w = grid_shape
@@ -120,22 +193,27 @@ def make_2d_frequency_masks(
         or v < 1
         for v in (h, w)
     ):
-        raise ValueError("H and W must be positive integers")
+        raise ValueError(
+            "H and W must be positive integers"
+        )
 
-    boundaries = _validate_boundaries(boundaries, 1.0)
+    boundaries = _validate_boundaries(
+        boundaries,
+        1.0,
+    )
 
     fy = torch.fft.fftfreq(
         h,
         d=1.0,
         dtype=torch.float64,
-        device=device,
+        device="cpu",
     )
 
     fx = torch.fft.fftfreq(
         w,
         d=1.0,
         dtype=torch.float64,
-        device=device,
+        device="cpu",
     )
 
     yy, xx = torch.meshgrid(
@@ -148,11 +226,22 @@ def make_2d_frequency_masks(
         xx.square() + yy.square()
     )
 
-    radius = radial_frequency / math.sqrt(0.5)
+    radius = (
+        radial_frequency / math.sqrt(0.5)
+    )
 
-    masks = _make_masks(radius, boundaries)
+    masks = _make_masks(
+        radius,
+        boundaries,
+    )
 
-    return radius, masks
+    return (
+        radius.to(device=device),
+        {
+            band: mask.to(device=device)
+            for band, mask in masks.items()
+        },
+    )
 
 
 def _validate_inputs(prediction, target):
@@ -214,10 +303,24 @@ def compute_frequency_metrics(
     _validate_inputs(prediction, target)
 
     if (
-        not math.isfinite(relative_energy_tol)
-        or relative_energy_tol < 0
-        or relative_energy_tol >= 1
+        not isinstance(task_type, str)
+        or task_type not in ("signal", "image")
     ):
+        raise ValueError(
+            "task_type must be 'signal' or 'image'"
+        )
+
+    if type(normalize) is not bool:
+        raise ValueError(
+            "normalize must be boolean"
+        )
+
+    relative_energy_tol = _finite_real(
+        relative_energy_tol,
+        "relative_energy_tol",
+    )
+
+    if not 0 <= relative_energy_tol < 1:
         raise ValueError(
             "relative_energy_tol must be in [0,1)"
         )
@@ -404,5 +507,16 @@ def compute_frequency_metrics(
             )
             else None
         )
+
+    # Undefined metrics may be None.
+    # Numerical overflow or NaN must not be logged
+    # as a valid evaluation result.
+    for name, value in result.items():
+
+        if value is not None and not math.isfinite(value):
+
+            raise FloatingPointError(
+                f"Non-finite frequency metric: {name}"
+            )
 
     return result
