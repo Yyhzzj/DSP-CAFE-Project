@@ -5,6 +5,8 @@ import math
 import torch
 from torch import Tensor, nn
 
+from . import frequency_metrics
+
 BASE_METRICS = ("mse", "psnr")
 PENDING = ("low_freq_error", "mid_freq_error", "high_freq_error")
 
@@ -50,10 +52,21 @@ def _basic_metrics(prediction: Tensor, target: Tensor, *, task_type: str, normal
                 psnr_reason=None, exact_match=value == 0)
 
 
-
+@torch.no_grad()
 def evaluate(prediction: Tensor, target: Tensor, *, task_type: str = "image",
-             normalize: bool = False, reference_peak: float | None = None) -> dict:
-    """Defaults assume unit-range RGB. Unavailable frequency metrics are never zero-filled."""
+             normalize: bool = False, reference_peak: float | None = None,
+             sample_rate_hz: float | None = None, grid_shape: tuple[int, int] | list[int] | None = None,
+             frequency: dict | None = None) -> dict:
+    """Evaluate one ordered grid. Only an explicit frequency block requests FFTs."""
     result = _basic_metrics(prediction, target, task_type=task_type,
                             normalize=normalize, reference_peak=reference_peak)
-    return {**result, **dict.fromkeys(PENDING)}
+    if frequency is None:
+        return {**result, **dict.fromkeys(PENDING)}
+    if not isinstance(frequency, dict) or set(frequency) != {"boundaries", "relative_energy_tol"}:
+        raise ValueError("frequency requires boundaries and relative_energy_tol only")
+    # Both evaluators receive the original tensors, including normalized RGB.
+    result.update(frequency_metrics.compute_frequency_metrics(
+        prediction, target, task_type=task_type, normalize=normalize,
+        sample_rate_hz=sample_rate_hz, grid_shape=grid_shape, **frequency,
+    ))
+    return result

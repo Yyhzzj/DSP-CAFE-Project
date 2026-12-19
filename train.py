@@ -16,6 +16,13 @@ from training_config import load_config, resolve_device, seed_everything, valida
 def smoke_data(cfg: dict, device: torch.device) -> tuple[Tensor, Tensor]:
     """Build a complete ordered grid. Synthetic inputs require no external files."""
     data = cfg["data"]
+    data_id = data["data_id"]
+    if data_id.startswith("e5_"):
+        raise ValueError(
+            f"data_id={data_id!r} requires the E5 data recipe. Replay the run with "
+            'python -B -m experiments.E_frequency_analysis.smoke_frequency_trainer --replay "RUN_DIRECTORY"'
+        )
+
     if cfg["experiment"]["task_type"] == "signal":
         coords, time_s = make_1d_coordinates(data["n"], data["sample_rate_hz"], device=device)
         return coords, torch.sin(2 * torch.pi * time_s).float()

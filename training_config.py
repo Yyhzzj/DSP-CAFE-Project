@@ -14,16 +14,30 @@ from metrics import BASE_METRICS
 from models import MODEL_REGISTRY
 
 
-def _keys(section: dict, name: str, fields: str) -> None:
+def _keys(section: dict, name: str, fields: str, *, optional: tuple[str, ...] = ()) -> None:
     expected = set(fields.split())
-    if not isinstance(section, dict) or set(section) != expected:
-        raise ValueError(f"{name} requires exactly these fields: {fields}")
+    if not isinstance(section, dict) or set(section).difference(optional) != expected:
+        extra = f" (optional: {', '.join(optional)})" if optional else ""
+        raise ValueError(f"{name} requires exactly these fields: {fields}{extra}")
 
 
 def _positive(value: object, key: str, *, integer: bool = False) -> None:
     if (type(value) not in ((int,) if integer else (int, float))
             or not math.isfinite(value) or value <= 0):
         raise ValueError(f"Invalid {key}: {value!r}")
+
+
+def _validate_frequency(frequency: dict, upper: float) -> None:
+    """Validate the complete opt-in block without constructing a grid or running FFT."""
+    _keys(frequency, "evaluation.frequency", "boundaries relative_energy_tol")
+    edges = frequency["boundaries"]
+    if (not isinstance(edges, list) or len(edges) != 2
+            or any(type(v) not in (int, float) for v in edges)
+            or not 0 < edges[0] < edges[1] < upper):
+        raise ValueError(f"evaluation.frequency.boundaries must satisfy 0 < b1 < b2 < {upper}")
+    tol = frequency["relative_energy_tol"]
+    if type(tol) not in (int, float) or not 0 <= tol < 1:
+        raise ValueError("evaluation.frequency.relative_energy_tol must be in [0,1)")
 
 
 def validate_config(cfg: dict) -> None:
@@ -44,7 +58,7 @@ def validate_config(cfg: dict) -> None:
     _keys(cfg["loss"], "loss", "name params")
     validate_loss(**cfg["loss"])
     evaluation = cfg["evaluation"]
-    _keys(evaluation, "evaluation", "metrics reference_peak")
+    _keys(evaluation, "evaluation", "metrics reference_peak", optional=("frequency",))
     metrics = evaluation["metrics"]
     if not isinstance(metrics, list) or any(m not in BASE_METRICS for m in metrics):
         raise ValueError(f"Unregistered metric in {metrics!r}")
@@ -95,6 +109,8 @@ def validate_config(cfg: dict) -> None:
         _keys(data, "data", "data_id n sample_rate_hz")
         _positive(data["n"], "n", integer=True)
         _positive(data["sample_rate_hz"], "sample_rate_hz")
+    if evaluation.get("frequency") is not None:
+        _validate_frequency(evaluation["frequency"], 1.0 if image else data["sample_rate_hz"] / 2)
     for field in ("num_steps", "log_interval"):
         _positive(train[field], field, integer=True)
     _positive(train["learning_rate"], "learning_rate")
