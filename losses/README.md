@@ -15,18 +15,36 @@ loss:
 
 ## 固定频段权重预检
 
-用 [频段工具](../metrics/frequency_metrics.py) 按采样率或实际图像尺寸生成掩码，再将掩码各自乘以候选权重并相加。以下参数只用于一维预检。
+加权配置在 `loss.params` 写入三个频段权重和 `mix`，沿用 `evaluation.frequency.boundaries`。以下为一维预检示例。二维预检将边界改为 `[0.3333333333333333, 0.6666666666666666]`。
 
-```python
-from losses.fft_loss import FFTLoss
-from metrics.frequency_metrics import make_1d_frequency_masks
-
-_, masks = make_1d_frequency_masks(128, 128.0, boundaries_hz=(10.0, 25.0))
-band_weights = {"low": 1.0, "mid": 1.0, "high": 2.0}
-raw_weight = sum(mask * band_weights[band] for band, mask in masks.items())
-criterion = FFTLoss("signal", weight=raw_weight, mix=0.5)
+```yaml
+loss:
+  name: fft_weighted
+  params:
+    band_weights: {low: 1.0, mid: 1.0, high: 2.0}
+    mix: 0.5
+evaluation:
+  metrics: [mse, psnr]
+  reference_peak: null
+  frequency:
+    boundaries: [10.0, 25.0]
+    relative_energy_tol: 1.0e-12
 ```
 
-二维使用 `make_2d_frequency_masks((H, W), boundaries=(1/3, 2/3))` 和 `FFTLoss("image", ...)`。此预检接口可作为 criterion 注入公共 Trainer。模块在完整频率网格上归一化权重，沿批次和通道广播。联合损失为 (1−λ)MSE + λLfreq，其中 `mix` 是 λ。
+损失工厂按任务读取一维的 `data.n`、`data.sample_rate_hz` 或二维的 `data.grid_shape`，复用[频段工具](../metrics/frequency_metrics.py)在 CPU 生成掩码。权重须为有限非负数，实际网格上至少有一个频点的权重大于零。模块在完整 FFT 网格上将权重归一到均值 1，并沿批次和通道广播。联合损失为 (1−λ)MSE + λLfreq，其中 `mix` 是 λ，范围 [0,1]。
 
-运行 `python -B -m unittest discover -s tests -p test_fft_equivalence.py -v` 检查等价性、固定权重和训练接入。正式参数与加权 YAML 接入见[接口约定](../docs/interface_spec.md#损失模块)。
+公共入口协调完成前，可在 Python 构造后将 criterion 传给 Trainer。入口校验和工厂使用同一组关键字参数。
+
+```python
+from losses import build_loss, validate_loss
+
+context = dict(
+    task_type=config["experiment"]["task_type"],
+    data=config["data"],
+    evaluation=config["evaluation"],
+)
+validate_loss(**config["loss"], **context)
+criterion = build_loss(**config["loss"], **context).to(device)
+```
+
+运行 `python -B -m unittest discover -s tests -p "test_*fft*.py" -v` 检查等价性、参数校验和加权训练。正式参数由组内确认。
