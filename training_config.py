@@ -11,8 +11,7 @@ import yaml
 
 from losses import validate_loss
 from metrics import BASE_METRICS
-from models import MODEL_REGISTRY
-
+from models import MODEL_REGISTRY, MODEL_PARAM_FIELDS
 
 def _keys(section: dict, name: str, fields: str, *, optional: tuple[str, ...] = ()) -> None:
     expected = set(fields.split())
@@ -49,9 +48,7 @@ def validate_config(cfg: dict) -> None:
     if not isinstance(model["name"], str) or model["name"] not in MODEL_REGISTRY:
         raise ValueError(f"Unregistered model: {model['name']!r}")
     params = model["params"]
-    fields = "hidden_features"
-    if model["name"] == "official_cafe":
-        fields += " rff_mapping_size rff_scale cheb_order num_branches hidden_layers"
+    fields = " ".join(MODEL_PARAM_FIELDS[model["name"]])
     _keys(params, "model.params", fields)
     for key, value in params.items():
         _positive(value, key, integer=key != "rff_scale")
