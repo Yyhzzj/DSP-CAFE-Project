@@ -36,7 +36,7 @@ B | 五种模型实现及官方一致性核验 | feature/models | B_model_tests
 
 ## 获取官方代码与环境配置
 
-需先取得私有仓库权限。公共框架已合并，按交接清单核对任务所需提交。已有克隆可直接在根目录执行最后一行。
+仓库已公开。受限网盘链接和交接信息仅在小组聊天群私下交换。按交接清单核对任务所需提交。已有克隆可直接在根目录执行最后一行。
 
 ```sh
 git clone --recurse-submodules https://github.com/Yyhzzj/DSP-CAFE-Project.git

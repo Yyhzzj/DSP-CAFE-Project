@@ -1,5 +1,7 @@
 # 双机 GPU 与 Google Drive 交接 · v1
 
+**仓库已公开。** 受限网盘链接、实测记录与交接信息只在小组聊天群私下交换。GitHub 保留任务分配、配置、版本和空白验收表。不要将填好的表格、实际交接信息或截图放到仓库、Issue、PR 或评论中。
+
 目的为验证两台实体机能各自运行并能互收结果。只用下面两项 TinyMLP + MSE 合成 smoke，各 5 步。各自执行一次，不比较两项任务的模型效果。所有操作在本机仓库根目录的同一个 PowerShell 窗口逐段执行。每人只复制自己的角色块，再按 A 至 E 顺序执行。遇错即停。
 
 ## 蔡雨含清单
@@ -38,15 +40,15 @@ $peerJob = 'handoff_cai_v1'
 
 ## A　同步与环境检查
 
-选择含这份清单的同一分支，审查期间用 `feature/dual-gpu-handoff`，合并后用 `main`。已有副本先检查 `git status -sb`，有本地改动时保留现场，使用独立干净副本。首次获取可在短路径的父目录运行以下命令，目标目录必须尚不存在。
+两台电脑使用小组聊天群确认的同一份 main 合并提交。已有副本先检查 `git status -sb`，有本地改动时保留现场，使用独立干净副本。首次获取可在短路径的父目录运行以下命令，目标目录必须尚不存在。
 
 ```powershell
-git clone --recurse-submodules --branch feature/dual-gpu-handoff https://github.com/Yyhzzj/DSP-CAFE-Project.git cafe-check
+git clone --recurse-submodules --branch main https://github.com/Yyhzzj/DSP-CAFE-Project.git cafe-check
 if ($LASTEXITCODE -ne 0) { throw '克隆失败，请检查路径、网络和 GitHub 访问权限' }
 Set-Location cafe-check
 ```
 
-已有副本在确认干净、已处于目标分支后执行 `git fetch origin`，再用 `git merge --ff-only origin/feature/dual-gpu-handoff` 更新。合并后将分支名改为 main。缺少子模块时在干净副本执行 `git submodule update --init --recursive`。若已有子模块本地改动，停下核查。
+已有副本在确认干净、已处于目标分支后执行 `git fetch origin`，再用 `git merge --ff-only origin/main` 更新。若 main 已前进，在独立干净副本中检出群内确认的提交，避免两机运行版本不同。缺少子模块时在干净副本执行 `git submodule update --init --recursive`。若已有子模块本地改动，停下核查。
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -143,7 +145,7 @@ function Confirm-CafeRun($root, $who, $id, $runId) {
 Confirm-CafeRun $attempt $runner $job $rid
 ```
 
-**双方在此互报本机成功，任一未通过就停在这里。** 记录每个 run_id、实测散列和实际 HEAD，暂不上传。
+**双方在此通过小组聊天群私下互报本机成功，任一未通过就停在这里。** 记录每个 run_id、实测散列和实际 HEAD，暂不上传。
 
 ## C　打包与上传
 
@@ -157,8 +159,8 @@ Get-FileHash -Algorithm SHA256 -LiteralPath $zip
 ```
 
 1. 工具输出与 Get-FileHash 必须一致，忽略十六进制大小写。检查压缩包，根目录为 job.json 和 smoke/<run_id>/，图像共 9 个文件，信号共 7 个。保留两份权重，勿夹带日志、隐私或额外目录。
-2. 两人分别使用自己的账号进入[既有共享空间](https://drive.google.com/drive/folders/1ackLruyNRXrWDXoaGDUi7Hi2IgFVN_Q2)的 [05_Integration/gpu_workflow](https://drive.google.com/drive/folders/1t90yGd2_xfAUA5xhYLwblpyBnzFAEWPi)。只手动上传本人这个 ZIP，等待上传完成并刷新核对名称和大小。不上传根目录、任务表或解压副本，不新建同名目录，不改权限。
-3. 每人通过私有 GitHub 交接记录提供任务 ID、run_id、实际 HEAD、ZIP 文件名、字节数、上传前 SHA256 和现有受限链接。对方从该记录独立取预期值。无访问权限时暂停并请负责人核对账号。不要开放公开链接。
+2. 两人分别使用自己的账号通过小组聊天群私下提供的受限链接进入既有的 `DSP-CAFE-Shared/05_Integration/gpu_workflow`。只手动上传本人这个 ZIP，等待上传完成并刷新核对名称和大小。不上传根目录、任务表或解压副本，不新建同名目录，不改权限。
+3. 每人在小组聊天群私下发送任务 ID、run_id、实际 HEAD、ZIP 文件名、字节数、上传前 SHA256 和现有受限链接。接收方以群内发送方提供的原始 SHA256 为准。无访问权限时暂停并请负责人核对账号。不要开放公开链接。
 
 ## D　互换下载与核验
 
