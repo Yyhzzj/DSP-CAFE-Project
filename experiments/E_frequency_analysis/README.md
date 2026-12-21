@@ -2,4 +2,6 @@
 
 何宣仪 负责一维频率实验、频谱分析和评价指标，使用 feature/frequency-metrics 分支。
 
-TODO 设计已知频率信号并核验分频段指标。 配置与结果按[实验协议](../../docs/experiment_protocol.md)登记。
+一维信号生成见 [build_1d_signals.py](build_1d_signals.py)。[频域评价](../../metrics/README.md)已接入公共 Trainer，示例见[配置说明](../../configs/README.md)。E5 结果请从[专用入口](E5_REPLAY.md)重放，历史脚本的迁移仍待协调。
+
+五种基线可通过 [feature_names 和 forward_with_features](../../docs/interface_spec.md#模型模块)读取可用层。频率轴使用真实采样率。正式边界及实验参数按[实验协议](../../docs/experiment_protocol.md)另行确认。

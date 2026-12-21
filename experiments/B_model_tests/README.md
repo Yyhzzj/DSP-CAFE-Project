@@ -1,6 +1,6 @@
 # B_model_tests
 
-B 负责五种模型实现、官方一致性核验与参数量预算，分支 `feature/models`。本目录是模型侧的验收证据；配置与结果口径按[实验协议](../../docs/experiment_protocol.md)。
+B 负责五种模型实现、官方一致性核验与参数量预算，本次实现已进入 main。本目录是模型侧的验收证据；配置与结果口径按[实验协议](../../docs/experiment_protocol.md)。
 
 ## 交付清单
 
@@ -18,20 +18,22 @@ B 负责五种模型实现、官方一致性核验与参数量预算，分支 `f
 
 ```sh
 git submodule update --init --recursive
-python -B -m unittest tests.test_models -v        # 32 项，CUDA 用例在无卡机器跳过
-python -B -m unittest discover -s tests           # 全仓库 108 项
+python -B -m unittest discover -s tests -p test_models.py -v
+python -B -m unittest discover -s tests -v
 python -B experiments/B_model_tests/verify_parity.py
-python -B experiments/B_model_tests/build_param_table.py
-python -B experiments/B_model_tests/run_smoke_models.py
+python -B experiments/A_integration/verify_models.py
+# 以下两条会改写原始 CSV，仅在有意重新生成原始记录时使用
+# python -B experiments/B_model_tests/build_param_table.py
+# python -B experiments/B_model_tests/run_smoke_models.py
 ```
 
-三个脚本都从仓库根启动，只读 `configs/` 的 smoke yaml 当模板，输出写临时目录，唯一落盘产物是本目录的两个 csv。
+从仓库根目录运行。同权重检查和公共验收默认不改写 CSV。公共训练产物位于临时目录，`--record` 仅更新 A 目录的独立验收表。
 
 ## 结论一：`cafe_plus` 与上游逐位一致
 
 6 组结构 × 3 个 seed，`max|abs| = 0.0`，`load_state_dict(strict=True)` 通过。详见 [parity_report.md](parity_report.md)。因此：
 
-**`cafe_plus` 就是上游 `CAFE_Net`，不是"另一组模型"。** 论文复现组（C）用 `official_cafe` 还是 `cafe_plus` 是同一件事；真正要互相比较的是 `cafe_plus` / `cafe` / `rff_chebyshev` / `rff` / `mlp` 这五条，差在"图里有没有乘积""乘积前有没有高频+低频两条编码"。
+论文对照中将 `cafe_plus` 作为与上游同构的基线。`official_cafe` 用于交叉验证。上游的冻结 Parameter 在本地以 buffer 保存，加载适配器权重时需去掉 `network.` 前缀。
 
 ## 结论二：参数量预算（`param_table.csv`）
 
@@ -40,7 +42,7 @@ python -B experiments/B_model_tests/run_smoke_models.py
 - 二维（2→3）：**224,439**，与预检日志的 22 万一致
 - 一维（1→1）：**170,775**（切比雪夫项随输入维数降到 `30×1`）
 
-各基线用二分宽度对齐到同一预算：
+脚本在 8 到 2000 的偶数宽度中逐个搜索，选可训练参数量最接近相应基准的一项。
 
 | 维 | 模型 | 深度 | 宽度 | 可训练参数 | 比值 |
 |---|---|---|---|---|---|
@@ -57,8 +59,8 @@ python -B experiments/B_model_tests/run_smoke_models.py
 
 两条必须在正式记录里写清楚的前提：
 
-1. **`mlp` 用深度 4 换宽度。** 深度 1 时 `2H + 3H` 最多到一万量级（`H=1600` 也只有 9,603），结构上够不到 22 万。若组内要求全部深度 1，MLP 就只能当弱基线，结论里必须注明。
-2. **比值 0.997–1.004 是"预算匹配"，不是"完全等参"。** 精确等参要动编码维度（`M`、`J`）或分支数，那会改变被比较的结构本身，比留 0.3% 的差更脏。
+1. **MLP 使用 4 个隐藏层，其余主干 1 层。** 仅用一个隐藏层时，二维 MLP 的可训练参数为 6H+3，在搜索上限 H=2000 时仅有 12003 个。正式比较须披露深度差异。
+2. **可训练参数比值约为 0.997–1.004。** 固定编码维度和分支数，允许少量预算偏差。
 
 ## 结论三：五模型都能走通公共链路（`runs.csv`）
 
@@ -81,15 +83,15 @@ python -B experiments/B_model_tests/run_smoke_models.py
 
 ## 给 E 的特征接口
 
-`forward_with_features(coords, layers)` 可用层名：`encoder_rff`、`encoder_cheb`、`encoded`、`mult_block`、`backbone`（`mlp` 只有 `backbone`）。`encoded` 就是两个编码器 `cat` 后的张量，等价于 E8.1 里用 pre-hook 抓的 `encoded`，可以直接取，不必再挂 hook。逐支路谱用 `model.mult_block.branch_outputs(x)`。所有层名与上游模块属性名一致（`encoder_rff`/`encoder_cheb`/`mult_block`/`backbone`/`out_linear`），E 现有脚本把 `model.network.` 前缀去掉即可迁移。
+先用 `model.feature_names()` 查询实际层名，再用 `forward_with_features(coords, layers)` 提取。MLP 只提供 backbone。RFF 与 CAFE 的 encoded 只有傅里叶特征，含 Chebyshev 时才拼接两种编码。乘积块逐支路输出可用 `model.mult_block.branch_outputs(x)` 获取。
 
 ## 待协调
 
 | 事项 | 说明 |
 |---|---|
-| `training_config.py` 参数校验（3 行） | 原实现写死 `fields = "hidden_features"` 且只给 `official_cafe` 加分支，其余四个模型过不了 `validate_config`。已改为读 `MODEL_PARAM_FIELDS`；`tiny_mlp` 与 `official_cafe` 行为不变，全量 108 项测试通过。跨目录改动，需蔡雨含确认后合并 |
-| `docs/interface_spec.md` 模型章节 | 仍写"只注册 tiny_mlp 和 official_cafe…正式注册名待评审"，现五个名字已落地，建议同步 |
-| `tests/README.md` | 建议补一行 `test_models.py` 的说明（模型侧测试） |
+| 参数校验与接口 | 工厂和配置共用校验。适用模型可选自动宽度与零层，见[接口](../../docs/interface_spec.md#模型模块)及[测试说明](../../tests/README.md) |
+| 复测 | [独立验收](../A_integration/README.md)对两种任务都启用频域指标，使用各自的频域 YAML。图像学习率与原 runs.csv 使用的 smoke_cafe.yaml 不同 |
+| 计数 | 本地冻结 B 为 buffer，官方 B 为冻结 Parameter。预算只计可训练参数，详见[统计口径](../../docs/interface_spec.md#参数量与冻结矩阵) |
 | `mlp` 深度 | 表里用深度 4，需组内确认是否接受"基线以深度换宽度" |
 | 正式宽度与预算 | 一维/二维是否都用 `M=88, J=30`，还是按 C 的图像分辨率另定 |
 

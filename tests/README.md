@@ -7,3 +7,16 @@
 运行 `python -B -m unittest discover -s tests -p test_trainer.py -v` 单独验证训练框架。测试会运行 TinyMLP 和官方 CAFE_Net 的真实优化步骤，需要初始化子模块，临时输出自动清理。详见[训练与重载说明](../docs/training_smoke.md)。
 
 [交接测试](test_handoff.py)验证八段配置、注册错误、损失布局与梯度、指标空值、异常、目录唯一性和最佳模型的矩形 RGB 输出及零误差汇总。测试不会重写历史结果。全量测试入口和四条链路见[团队交接](../docs/team_handoff.md)。
+
+## 五模型与二维图像集成
+
+[test_models.py](test_models.py) 覆盖编码、乘积、同权重输出、特征与梯度。[test_model_config.py](test_model_config.py) 覆盖工厂与配置的参数范围、零宽度与零层、非法类型及旧配置。以下独立验收在 unittest 之外运行，需初始化固定子模块。
+
+```sh
+python -B experiments/B_model_tests/verify_parity.py
+python -B experiments/A_integration/verify_models.py
+python -B experiments/C_image_fitting/verify_rectangular_and_range.py
+python -B experiments/C_image_fitting/verify_best_reconstruction_and_paired.py
+```
+
+[公共验收记录](../experiments/A_integration/README.md)说明设备、参数与检查点核对方式。[二维验证](../experiments/C_image_fitting/README.md)分别覆盖矩形量程、零误差和最佳重建、配对条件。后一个脚本固定 CPU。

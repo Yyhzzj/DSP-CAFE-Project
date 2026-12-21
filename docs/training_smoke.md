@@ -39,10 +39,10 @@ python -B -m experiments.E_frequency_analysis.smoke_frequency_trainer --replay "
 
 ## 配置与输入
 
-[小网络配置](../configs/smoke_tiny.yaml)和[官方配置](../configs/smoke_cafe.yaml)展示基础字段。只支持两个测试模型，没有正式模型工厂。严格检查字段、维度、数值范围、选项及文件存在性。正式模板 configs/template.yaml 仍保留待定项，不能直接传给本入口。
+[小网络配置](../configs/smoke_tiny.yaml)和[官方配置](../configs/smoke_cafe.yaml)展示基础字段。公共工厂支持两个旧测试模型和[五种基线](interface_spec.md#模型模块)。严格检查字段、维度、数值范围、选项及文件存在性。正式模板 configs/template.yaml 仍保留待定项，不能直接传给本入口。
 
 - experiment 指定 kind、experiment_name、seed 和 task_type。种子为 32 位无符号整数。在生成数据和构造模型前设定 Python、NumPy、torch CPU 与 CUDA 种子，关闭 cuDNN benchmark 并设 deterministic。不同硬件、软件或非确定性算子仍可能造成数值差异。
-- model 指定 name、input_dim、output_dim 和 params。注册名为 tiny_mlp 和 official_cafe，隐藏宽度等构造参数放在 params。官方配置额外记录 RFF、Chebyshev、乘法分支及主干参数。适配层仅添加和移除第 0 维，直接调用上游 CAFE_Net（CAFE+ 结构）。
+- model 指定 name、input_dim、output_dim 和 params。用[配置说明](../configs/README.md)选择模型，隐藏宽度等构造参数放在 params。官方配置额外记录 RFF、Chebyshev、乘法分支及主干参数。适配层仅添加和移除第 0 维，直接调用上游 CAFE_Net（CAFE+ 结构）。
 - image 任务维度为 2→3。data.grid_shape 是处理后的 [H,W]。data_path 为 null 时完整取 (y,x)，生成 RGB 测试目标 (y,x,y×x)，normalize=false 时转为单位量程。也可传本地测试图片路径，按指定尺寸读取并展平。相对路径从运行目录解析，重跑需保持源图一致。
 - signal 测试可复制 Tiny 配置，将 task_type 改为 signal、两维参数均改为 1，并把整个 data 替换为 `{data_id: sine, n: 13, sample_rate_hz: 16}`。按真实时间（起点 0 秒）生成 1 Hz 正弦测试信号。可选 evaluation.reference_peak 为正的固定参考峰值。没有峰值时不推断峰值。
 - training 支持 adam 或 sgd，未列出的优化器选项使用记录版本的 PyTorch 默认值。scheduler 为 cosine（T_max=num_steps，eta_min=0）或 null。grad_clip 为正的全局梯度范数上限或 null，关闭裁剪时仍检查非有限梯度。log_interval 和 num_steps 是正整数。

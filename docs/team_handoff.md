@@ -1,13 +1,13 @@
 # 公共框架交接 · 待全组评审
 
-目前只有 smoke 已验证，正式参数待全组确认。已合并的公共框架与频域模块以 main 为基线。本次公共接入在 feature/frequency-integration 上评审，合并后从 main 同步。
+目前只有 smoke 已验证，正式参数待全组确认。已合并的公共框架与频域模块以 main 为基线。五模型已注册，PR #5 的二维验证已纳入[集成验收](../experiments/A_integration/README.md)。本次在 feature/model-integration 上评审，合并后从 main 同步。
 
 ## 差异与处理
 
 | 交接前 | 本轮规则 | 仍需完成 |
 |---|---|---|
 | 规划模板与运行 YAML 字段不同，输出和参考峰值散落 | 八段配置，output.root 与 evaluation.reference_peak 各有唯一来源 | 正式参数、数据 ID、预算与 formal 验证 |
-| 入口分支直接选择模型和 MSE | build_model、build_loss，未注册项报错 | 五模型、FFT Loss 及等价性 |
+| 入口分支直接选择模型和 MSE | build_model、build_loss，未注册项报错 | 正式模型预算、FFT Loss 及等价性 |
 | 基础评价位于训练循环文件 | metrics.evaluate 按需返回 18 个频域字段，loss 独立 | 正式边界及探索脚本迁移 |
 | 日志、汇总命名和 run_id 不统一 | metrics.csv、summary.json，标识含数据 ID 和唯一后缀 | 历史目录原样保留 |
 | 无图像输出 | 最佳模型重建、逐通道绝对误差，裁剪只用于显示 | 正式对照图与分析 |
@@ -31,7 +31,7 @@ python -m pip check
 python scripts/check_environment.py
 ```
 
-上例仅用于新建B分支，其他成员替换个人分支名。已有本地分支直接 git switch 到对应分支，已有远程分支用 `git switch --track origin/分支名`。不得重置他人工作。蔡雨含在 feature/frequency-integration 完成本次集成。核对子模块提交 `e4bfb3309f81f7400a6dc18f8e38d464867c9fba`，不要编辑 third_party/CAFE。
+上例仅用于新建B分支，其他成员替换个人分支名。已有本地分支直接 git switch 到对应分支，已有远程分支用 `git switch --track origin/分支名`。不得重置他人工作。蔡雨含在 feature/model-integration 进行公共验收。核对子模块提交 `e4bfb3309f81f7400a6dc18f8e38d464867c9fba`，不要编辑 third_party/CAFE。
 
 ## 谁从哪里开始
 
@@ -39,15 +39,15 @@ python scripts/check_environment.py
 
 ### 蔡雨含 · feature/trainer
 
-负责公共训练框架、数据接口、配置、日志、GitHub 管理、集成测试与协调。阅读[源码核验](official_implementation_analysis.md)和[结果格式](../results/README.md)。维护 datasets.py、train.py、trainer.py、training_config.py、configs/、experiments/A_integration/ 及公共测试。已有全网格、调度和异常记录；接收各模块 PR 后核对输入布局、注册校验与输出字段。等待各负责人交付与全组定稿，不代写各算法。补测两种模型在 CPU 和可用 CUDA 上的四条链路、异常和重载。
+负责公共训练框架、数据接口、配置、日志、GitHub 管理、集成测试与协调。阅读[源码核验](official_implementation_analysis.md)和[结果格式](../results/README.md)。维护 datasets.py、train.py、trainer.py、training_config.py、configs/、experiments/A_integration/ 及公共测试。已有全网格、调度和异常记录；接收各模块 PR 后核对输入布局、注册校验与输出字段。等待各负责人交付与全组定稿，不代写各算法。保留两种旧模型回归，另按[测试清单](../tests/README.md)执行五模型训练、重载和二维验证。
 
 ### B · feature/models
 
-负责 MLP、RFF、RFF+Chebyshev、CAFE、CAFE+ 与模型测试。阅读[官方对应关系](official_implementation_analysis.md)和[模型入口](../models/README.md)。在 models/ 下按模型新增文件，在 models/__init__.py 的 MODEL_REGISTRY 注册，测试放 tests/ 与 experiments/B_model_tests/。先直接用 `build_model(name, params, input_dim, output_dim)` 创建网络，按运行说明注入 Trainer。配置接入须与蔡雨含同步参数校验。已有的 official_cafe 对应 CAFE+ 结构。待确认宽度与参数量预算，不改训练循环、损失或评价。补测单点、一维、二维前反向和参数量，核对适用的官方输出。
+负责 MLP、RFF、RFF+Chebyshev、CAFE、CAFE+ 与模型测试。五模型已进入 main，见[模型入口](../models/README.md)与[参数预算](../experiments/B_model_tests/param_table.csv)。工厂与 YAML 共享校验。跨模型按可训练参数量比较，单列总量及冻结 B。MLP 深度 4，其余主干深度 1，正式对照是否采用该方案待确认。保留 B 的原始 runs.csv，公共验收另存[独立记录](../experiments/A_integration/model_integration.csv)。
 
 ### 王添悦 · exp/image-fitting
 
-负责二维图像拟合、论文复现、模型对照与消融实验。阅读[数据说明](../data/README.md)、[源码核验](official_implementation_analysis.md)及[结果说明](../results/README.md)。在 experiments/C_image_fitting/、configs/experiments/ 工作。先用人工图像与两个 smoke 配置检查输出；正式对照等待图片授权和 ID、五模型及预算确认。使用 train.py 配置入口，不另写模型、Trainer 或指标。补测矩形图片、最佳模型重建与评价量程，确认配对条件一致。
+负责二维图像拟合、论文复现、模型对照与消融实验。PR #5 已合并，矩形量程、最佳模型重建及配对条件见[二维验证](../experiments/C_image_fitting/README.md)。在 experiments/C_image_fitting/、configs/experiments/ 工作，使用公共 train.py、模型和指标。正式对照等待[图片授权与 ID](../data/README.md)、预算及配对设置确认。
 
 ### 郭旭娇 · feature/fft-loss
 
@@ -55,7 +55,7 @@ python scripts/check_environment.py
 
 ### 何宣仪 · feature/frequency-metrics
 
-负责一维频率机制实验、频谱分析及频段评价指标。阅读[评价入口](../metrics/README.md)和接口中 time_s、参考峰值约定。在 metrics/、experiments/E_frequency_analysis/ 和对应测试开发。复用 make_1d_coordinates 与 evaluate，使用实际 Hz，公共 Trainer 已传入采样率、网格及量程。等待正式频段参数与特征层接口评审，不改损失、模型或训练循环。补测已知频率信号、采样间隔、无参考峰值及零误差边界。
+负责一维频率机制实验、频谱分析及频段评价指标。阅读[评价入口](../metrics/README.md)和接口中 time_s、参考峰值约定。在 metrics/、experiments/E_frequency_analysis/ 和对应测试开发。复用 make_1d_coordinates 与 evaluate，使用实际 Hz，公共 Trainer 已传入采样率、网格及量程。通过 feature_names() 查询当前模型支持的层，正式频段参数仍待评审，不改损失、模型或训练循环。补测已知频率信号、采样间隔、无参考峰值及零误差边界。
 
 ## 启用与迁移频域评价
 
