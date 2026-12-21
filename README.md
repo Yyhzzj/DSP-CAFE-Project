@@ -15,7 +15,7 @@
 成员 | 职责 | 开发分支 | experiments/ 子目录
 ---|---|---|---
 蔡雨含 | 公共训练框架、数据接口、项目集成 | feature/trainer | A_integration
-曾洢娜 | 五种模型实现及官方一致性核验 | feature/models | B_model_tests
+B | 五种模型实现及官方一致性核验 | feature/models | B_model_tests
 王添悦 | 二维图像拟合与论文复现 | exp/image-fitting | C_image_fitting
 郭旭娇 | FFT Loss 与频域优化 | feature/fft-loss | D_fft_optimization
 何宣仪 | 一维频率实验、频谱分析和评价指标 | feature/frequency-metrics | E_frequency_analysis
