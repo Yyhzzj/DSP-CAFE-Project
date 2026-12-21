@@ -1,4 +1,4 @@
-"""Smoke model registry. Formal baselines are not registered yet."""
+"""Model registry: the two smoke fixtures plus the five formal baselines."""
 
 from torch import nn
 
