@@ -34,12 +34,12 @@ python -B scripts/check_data.py --data-id synthetic_rgb
 | config_path、data_id、data_sha256 | 已提交的相对 YAML 路径、数据 ID 和外部文件散列 |
 | git_commit | 固定代码提交，必须是当前 HEAD 或祖先。脚本核对该版本与 HEAD、工作树中的 Python 文件、依赖声明、官方子模块及本项 YAML，并拒绝未跟踪的 Python 源码。仅清单和文档更新可沿用固定版本 |
 | pair_group | 独立任务留空。配对任务填写相同标识 |
-| priority、status | 从 1 开始，越小越优先，同级按 CSV 行序。新任务填 pending。其他状态为 running、completed、failed |
+| priority、status | 从 1 开始，越小越优先，同级按 CSV 行序。新任务填 pending。运行状态为 running、completed、failed。旧分配被新 ID 替代后标为 superseded，保留原版本与记录，不再调度或重试 |
 | initial_state_sha256 | 可选，预期初始状态散列。留空时仍计算并记录实测值 |
 | run_id、result_path、result_url | 分配时留空。归档时分别记录实际运行 ID、相对目录和有访问限制的 HTTPS 分享链接 |
 | elapsed_seconds、error_message | 分配时留空。本地按每次尝试记录耗时与错误 |
 
-示例均为 smoke。两个 cai 图像任务刻意复用同一配置、不同 ID，用于验证同种子配对。he 的一维任务验证频域指标和空 PSNR。三项均沿用已有配置，不确定正式参数。
+示例均为 smoke。两个 cai 图像任务刻意复用同一配置、不同 ID，用于验证同种子配对。he 的一维任务验证频域指标和空 PSNR。三项均沿用已有配置，不确定正式参数。 原始示例保留旧提交和 ID，当前用带 v2 后缀的示例。更换数据散列、代码版本或配置时请新建 ID，勿就地改写历史任务。
 
 ## 3. 运行者同步和预检
 
@@ -66,8 +66,8 @@ python -B scripts/run_gpu_jobs.py --runner he --device cuda --dry-run
 ```sh
 python -B scripts/run_gpu_jobs.py --runner cai --device cuda
 python -B scripts/run_gpu_jobs.py --runner he --device cuda
-python -B scripts/run_gpu_jobs.py --runner cai --device cuda --job-id smoke_cai_rgb_a
-python -B scripts/run_gpu_jobs.py --runner he --device cuda --job-id smoke_he_signal --retry-failed
+python -B scripts/run_gpu_jobs.py --runner cai --device cuda --job-id smoke_cai_rgb_a_v2
+python -B scripts/run_gpu_jobs.py --runner he --device cuda --job-id smoke_he_signal_v2 --retry-failed
 ```
 
 - 正常路径为 pending → running → completed。任务预检或子进程失败则记 failed，继续处理其他可运行任务，整批返回非零。清单级错误如重复 ID、跨运行者的 pair_group 会在分配前直接拒绝。默认跳过已完成、运行中和失败的任务。`--retry-failed` 额外允许失败任务，不覆盖旧尝试。只想重试一条时同时传 job-id。
@@ -79,6 +79,8 @@ python -B scripts/run_gpu_jobs.py --runner he --device cuda --job-id smoke_he_si
 ## 5. 配对检查与 MSE 基线复用
 
 同组固定代码、设备、数据及顺序、量程、模型结构、种子、训练与评价设置、保存开关。比较时忽略实验名和输出根目录，设备使用命令行实际指定值。pair_key 排除 loss 整段，config_key 包含损失及其参数。未来 CAFE+ 的 MSE 与 FFT Loss 对照只允许损失和专属参数变化。公共校验仍拒绝未注册损失和 formal。
+
+运行前（含 dry-run、跳过及重试）按 job_id 比对历史的 runner、config_path、git_commit、data_id、data_sha256 和 pair_group。相同 ID 的数据校验值发生变化即拒绝。合成数据沿用空散列。已完成记录的实测 initial_state_sha256 必须有效并符合当次 expected_initial_sha256 以及当前清单中所有适用的非空预期。不一致时停止并核查原始 job.json 和数据。失败尝试的错误预期不会阻止纠正后显式重试。
 
 初始状态按 state_dict 的键排序，对名称、dtype、形状和连续 CPU 字节计算 SHA256，包含冻结 RFF 矩阵和持久 buffer。第一项成功后，本机同组后续任务必须匹配其初始状态。也可从已核验的基线 job.json 复制 initial_state_sha256 作为预期值。哈希不一致时在 fit 前停止，核对版本、设备、种子及初始化，不通过删除预期值规避真实差异。
 
@@ -92,9 +94,20 @@ python -B scripts/pack_result.py "RESULT_PATH"
 python -B scripts/collect_results.py --root results/received/cai --root results/received/he --output results/team_review_01.csv
 ```
 
-1. 第一条默认从本地 results/gpu_jobs 收集，生成独立时间戳 CSV。每次尝试一行。completed 才填写性能，失败保留错误，未定义指标保留空白。elapsed_seconds 为整次尝试，elapsed_time 为 Trainer 累计训练与评价时间。正式比较前先筛选 status，再按任务检查是否为有效独立样本。旧的独立训练结果可指定 `--root results/smoke`，缺少的 job_id 不补造。
+1. 第一条默认从本地 results/gpu_jobs 收集，生成独立时间戳 CSV。每次尝试一行。completed 才填写性能，失败保留错误，未定义指标保留空白。elapsed_seconds 为整次尝试，elapsed_time 为 Trainer 累计训练与评价时间。正式比较前先筛选 status，再按任务检查是否为有效独立样本。旧的独立训练结果可指定 `--root results/smoke`，缺少的 job_id 不补造。保留原 CSV 列顺序，末尾追加 30 列。best_ 和 final_ 各含完整的 [18 项频域指标](../metrics/README.md)。按实际步号对照 metrics.csv 与 summary.json，旧记录缺失的字段及未定义值留空，真实数值 0 保留。
 2. 将 RESULT_PATH 换成已完成任务打印的准确目录。打包在 results/packages 创建 `<job_id>__<run_id>.zip`，标准输出给出 SHA256。同名拒绝覆盖。包内含 job.json、config.yaml、metrics.csv、summary.json、environment.json 及配置启用的 best_model.pth、last_model.pth、reconstruction.png、residual.png。检查文件是否含私人路径和敏感信息。日志和输入数据不随包共享。
-3. 运行者手动将 ZIP 与本机汇总上传至 Google Drive 小组受限目录，建议按 runner/job_id 分类。另在共享登记表记录 job_id、run_id、ZIP 校验值和 result_url。失败只分享必要的脱敏诊断。不要提交网盘凭据或含授权参数的链接。
+3. **唯一云端位置为[小组共享空间](https://drive.google.com/drive/folders/1ackLruyNRXrWDXoaGDUi7Hi2IgFVN_Q2)**。按下表手动上传 ZIP 至对应的既有目录，无需 runner/job_id 子目录。上传前检查 job_id、run_id 与 ZIP 的 SHA256，重复内容直接引用，同名不同内容暂停核实。不要上传本地根目录或已打包的解压副本。CAFE+ MSE 同条件基线只保留一份，其他实验通过原 job_id、run_id、pair_group 引用。
+
+   | 用途 | 云端归属 |
+   |---|---|
+   | 授权图像、信号原件 | 01_Data/images、01_Data/signals |
+   | 图像拟合、FFT 优化、频率分析预实验 | 02_Image_Fitting/pilot、03_FFT_Optimization/pilot、04_Frequency_Analysis/pilot |
+   | 公共框架、模型、损失接口、GPU 工作流验收 | 05_Integration 下的 framework、models、fft_loss、gpu_workflow |
+   | 正式实验 | 正式入口获批后按主题进入对应 formal，目前不使用 |
+   | 历史归档 | 06_Archive，先由负责人确认 |
+
+   **GitHub 是任务、代码、配置与版本的唯一来源。** 在对应 GitHub 任务记录或 PR 登记 run_id、校验值与受限链接，轻量汇总经审查后提交。云端不维护第二份任务清单。运行状态保留在本机。上传和下载均为手动操作，不修改权限。若使用本机暂存目录，可给 pack_result.py 追加 `--output-dir "本机暂存根目录/05_Integration/gpu_workflow"`。只替换为个人本机路径，不写入团队配置。
+
 4. 接收者下载到 results/received，在 PowerShell 用 `Get-FileHash -Algorithm SHA256 文件名.zip` 或 Linux 用 `sha256sum 文件名.zip` 对照登记值。仅解压可信且匹配的包，每份单独解压到 `results/received/<runner>/<job_id>__<run_id>/`，保留 job.json 和 smoke 的相对位置。由协调人执行第三条命令。多个 root 必须互不重叠，重复 run_id、汇总与日志不一致或输出文件已存在均应先排查。两人只交换产物，不互相修改本机队列状态。
 
 验收记录见 [A 组 GPU 协作复测](../experiments/A_integration/README.md)。

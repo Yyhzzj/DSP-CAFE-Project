@@ -83,7 +83,7 @@
 
 - 训练前计算全部持久模型状态的 initial_state_sha256。config_key 用于发现重复实验，pair_key 额外排除损失配置。两者均保留实际设备、固定提交和数据校验值。比较范围及基线复用见[协作指南](gpu_workflow.md)。
 - 通过 receipt.json 回传实际训练目录名。只有子进程正常退出、汇总确认完成且预期文件存在才记录 completed。任务失败保留诊断，未生成运行目录时 run_id 为空。
-- collect_results.py 按实际 run_id 核对配置、环境、日志与汇总，分别输出 best 和 final 指标。失败记录不填性能值。信号无参考峰值、零误差 PSNR 和未定义频段保留空值，PSNR 原因沿用原记录。
+- collect_results.py 按实际 run_id 核对配置、环境、日志与汇总，分别输出 best 和 final 指标。失败记录不填性能值。信号无参考峰值、零误差 PSNR 和未定义频段保留空值，PSNR 原因沿用原记录。 每个前缀对应 frequency_mse、frequency_time_mse、parseval_error 以及 low、mid、high 各自的 bin_count、freq_error、mse_contribution、error_share、relative_energy_error。保留原列并追加新增字段。旧版本无记录时留空。
 
 ## 数据层验收条件
 

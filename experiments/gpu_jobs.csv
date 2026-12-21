@@ -1,4 +1,7 @@
 job_id,owner,runner,config_path,data_id,data_sha256,git_commit,pair_group,priority,status,run_id,result_path,result_url,elapsed_seconds,error_message,initial_state_sha256
-smoke_cai_rgb_a,蔡雨含,cai,configs/smoke_cafe.yaml,synthetic_rgb,,41cba8b82e2fae19966b347196af6fbccfa9bd13,smoke_rgb_repeat,1,pending,,,,,,
-smoke_cai_rgb_b,蔡雨含,cai,configs/smoke_cafe.yaml,synthetic_rgb,,41cba8b82e2fae19966b347196af6fbccfa9bd13,smoke_rgb_repeat,2,pending,,,,,,
-smoke_he_signal,何宣仪,he,configs/smoke_frequency_signal.yaml,sine_1hz,,41cba8b82e2fae19966b347196af6fbccfa9bd13,,1,pending,,,,,,
+smoke_cai_rgb_a,蔡雨含,cai,configs/smoke_cafe.yaml,synthetic_rgb,,41cba8b82e2fae19966b347196af6fbccfa9bd13,smoke_rgb_repeat,1,superseded,,,,,,
+smoke_cai_rgb_b,蔡雨含,cai,configs/smoke_cafe.yaml,synthetic_rgb,,41cba8b82e2fae19966b347196af6fbccfa9bd13,smoke_rgb_repeat,2,superseded,,,,,,
+smoke_he_signal,何宣仪,he,configs/smoke_frequency_signal.yaml,sine_1hz,,41cba8b82e2fae19966b347196af6fbccfa9bd13,,1,superseded,,,,,,
+smoke_cai_rgb_a_v2,蔡雨含,cai,configs/smoke_cafe.yaml,synthetic_rgb,,985d0def4cd69aa0966ee664a3a02235312c1c04,smoke_rgb_repeat_v2,1,pending,,,,,,
+smoke_cai_rgb_b_v2,蔡雨含,cai,configs/smoke_cafe.yaml,synthetic_rgb,,985d0def4cd69aa0966ee664a3a02235312c1c04,smoke_rgb_repeat_v2,2,pending,,,,,,
+smoke_he_signal_v2,何宣仪,he,configs/smoke_frequency_signal.yaml,sine_1hz,,985d0def4cd69aa0966ee664a3a02235312c1c04,,1,pending,,,,,,

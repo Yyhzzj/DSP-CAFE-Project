@@ -1,6 +1,16 @@
 # A · 公共框架集成验收
 
-## GPU 协作 smoke 验收
+## PR #7 历史校验与频域汇总复测
+
+本轮使用 `985d0def4cd69aa0966ee664a3a02235312c1c04`，全量单元测试 135 项通过，0 跳过。原始记录及其任务版本保留在下节。当前示例任务使用 v2 后缀，旧示例标为 superseded。
+
+[复测 CSV](gpu_workflow_review.csv)来自本机模拟的两位运行者，使用临时清单和独立的 `review7_<设备>_<任务>` ID。用现有 smoke_frequency_signal.yaml 和 smoke_frequency_image.yaml，分别在 CPU、CUDA 通过批量入口完成 TinyMLP + MSE 的 5 步训练。未改动正式参数。
+
+- 以同一 ID 重新预检，哈希吻合时跳过。分别篡改临时清单的 data_sha256 和 initial_state_sha256 均在调度前拒绝。
+- 用 pack_result.py 将四个结果打包至临时的 `05_Integration/gpu_workflow`，解压后重新汇总。四个 run_id 均一致，最佳与末步共 144 个频域字段值（含空值）与原始 summary.json 一致。保留旧列顺序，另用原始三次成功和一次失败记录验证旧格式读取。未向云端上传。
+- 复测使用同一台 Windows 电脑。命令与目录说明见[GPU 协作指南](../../docs/gpu_workflow.md)。
+
+## GPU 协作 smoke 首轮验收
 
 基于 PR #6 合并提交 `d782d31`，脚本固定为 `41cba8b82e2fae19966b347196af6fbccfa9bd13`。Windows、Python 3.11.18、PyTorch 2.6.0+cu124、RTX 4060 Laptop GPU。113 项基线和 12 项新增测试通过，跳过 0 项。命令见[协作说明](../../docs/gpu_workflow.md)及[测试说明](../../tests/README.md)。
 
