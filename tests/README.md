@@ -1,5 +1,7 @@
 # 基础测试
 
+运行 `python -B -m unittest discover -s tests -p "test_*fft*.py" -v` 验证均匀损失等价性、共享掩码、加权目标、布局及非法设置。test_fft_integration.py 对一维与矩形 RGB 的三种损失执行公共 CAFE+ 训练，按双精度参考核对预测与可训练参数梯度，并重载最佳和末步权重。
+
 [GPU 协作测试](test_gpu_workflow.py)覆盖清单与路径、干跑、配对、数据与状态散列、真实子进程、重试、日志汇总和 ZIP 往返。使用 `python -B -m unittest discover -s tests -p test_gpu_workflow.py -v` 单独运行。临时目录与实际任务隔离。工作流单元测试隔离了当前工作树的版本变化，真实固定版本命令行检查见[A 组记录](../experiments/A_integration/README.md)。
 
 在项目根目录使用 cafe_dsp 运行 `python -B -m unittest discover -s tests -v`。数据测试只用临时 PNG 和人工张量，覆盖网格、逐点颜色、图像恢复、梯度、采样时间和非法输入。CUDA 不可用时 unittest 会打印跳过原因。

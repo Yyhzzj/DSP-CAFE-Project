@@ -1,6 +1,6 @@
 # 评价接入
 
-公共 [evaluate](__init__.py) 先计算基础指标，再按 [evaluation.frequency](../configs/README.md) 调用[频域模块](frequency_metrics.py)。省略或设为 null 时跳过 FFT，保留三个空的 *_freq_error 字段。训练目标 loss 由 Trainer 调用实际 criterion 单独记录。
+公共 [evaluate](__init__.py) 先计算基础指标，再按 [evaluation.frequency](../configs/README.md) 调用[频域模块](frequency_metrics.py)。省略或设为 null 时跳过评价 FFT（均匀 fft 损失仍独立计算频谱），保留三个空的 *_freq_error 字段。训练目标 loss 由 Trainer 调用实际 criterion 单独记录。
 
 ## 频域评价模块
 

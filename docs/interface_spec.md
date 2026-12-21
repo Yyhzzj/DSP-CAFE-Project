@@ -1,6 +1,6 @@
 # 公共接口设计
 
-数据模块、[公共训练循环及基础评价](training_smoke.md)已完成小规模验证。五种基线已接入可选频域评价。FFT Loss 尚未接入，正式模型预算和频段参数待全组评审。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
+数据模块、[公共训练循环及基础评价](training_smoke.md)已完成小规模验证。五种基线已接入可选频域评价。已接入均匀与分频段加权 FFT 损失，正式模型预算和频段参数待全组评审。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
 
 | 任务 | coords | prediction 与 target | 必须随样本保留 |
 |---|---|---|---|
@@ -53,7 +53,7 @@
 
 ## 损失模块
 
-[losses/__init__.py](../losses/__init__.py) 的 `build_loss(name, params)` 只构造 mse。Trainer._objective 在训练和评价时统一通过 `loss_inputs` 适配预测和目标。当前 MSE 使用 flat。后续实现可在 criterion 上声明 `input_layout` 为 signal 或 image，由该入口转置或调用支持自动求导的 restore_image，损失内部禁止再次调整布局。该机制仅做布局转换。
+[losses/__init__.py](../losses/__init__.py) 的 `validate_loss(name, params, *, task_type=None, data=None, evaluation=None)` 和同签名的 `build_loss` 分别由 validate_config 与 train.prepare 调用。公共入口传入 experiment.task_type、data、evaluation，不复制采样率、尺寸或边界。旧的两参数 mse 与指定布局的 fft 调用保留。Trainer._objective 在训练和评价时统一通过 `loss_inputs` 适配预测和目标。MSE 使用 flat。两种 FFT 损失在 criterion 上声明 `input_layout` 为 signal 或 image，由该入口转置或调用支持自动求导的 restore_image，损失内部禁止再次调整布局。该机制仅做布局转换。
 
 `loss = criterion(prediction, target)` 返回同设备 float32 标量，训练时保留到预测的梯度。两输入必须同形、同设备、同 dtype，拒绝隐式广播。训练框架负责校验顺序、完整性及采样间隔，按损失所需布局对两者做完全相同的变换，负责清梯度、反传和更新。损失模块只负责目标函数与归约，不自行猜测 H、W 或重排样本。
 
@@ -65,7 +65,11 @@
 
 频域设计采用完整复数 FFT、`norm="ortho"`，不对通道或批次变换。只接受完整等间距网格，乱序须先按已知索引无损还原，缺点、重复点、随机子集或非均匀采样均拒绝。允许分块前向后按原序拼全且保留梯度。对照实验的 MSE 使用同一完整网格。
 
-后续验收先比较无权频谱差的模平方总和与空间残差平方总和，再同时除以相同的标量总数，结果应与 MSE 在浮点容差内相等。覆盖奇偶长度、非方形和多通道。频率权重、组合系数、权重归一化与容差 TODO，本轮没有实现损失。
+[损失配置与调用示例](../losses/README.md)沿用八段 YAML。
+
+- `mse` 要求空 params。`fft` 只接受 input_layout，必须等于任务名。完整频谱残差能量对全部标量取均值，与训练量程下的 train_mse 数值和梯度等价。两者均可禁用频域评价。
+- `fft_weighted` 的 params 仅含 band_weights（low、mid、high）与 mix。必须启用完整 evaluation.frequency。按任务复用 make_1d_frequency_masks 或 make_2d_frequency_masks，掩码使用真实采样率或实际网格。权重有限非负，实际网格至少有一个正权重频点。构造时将各频点权重除以全网格均值并注册为 buffer。relative_energy_tol 只用于评价。
+- 令 R 为训练量程残差，W 为归一化权重，λ = mix ∈ [0,1]。优化目标为 (1−λ) mean(R²) + λ mean(W · |FFT(R)|²)。对所有通道和频点共同取均值。频域评价在 no_grad 下独立进行，选择最佳模型仍按一维最小 mse 或二维最大 psnr。正式频段、权重及 mix 待定。
 
 ## 评价模块
 
@@ -75,7 +79,7 @@
 
 - 二维图像：统一转至单位峰值量程。默认训练量程下两者各做 p/2+0.5，已在单位量程时不重复转换。预测不裁剪、不量化。mse 为整图所有 RGB 标量的均方误差，psnr 为 −10 log10(mse) dB。MSE 为零时返回正无穷，不加 epsilon。summary.json 中对应的 `psnr` 为 null，`psnr_reason` 为 `mse_zero`。有参考峰值的一维信号沿用该规则。训练量程的 MSE 单独标记 train_mse，默认等于 4×mse。
 - 一维信号：mse 使用还原后的物理幅值。仅在预先给定正的固定参考峰值 A 时计算 psnr=10 log10(A²/mse)，零误差同上。未给定时 psnr 返回 None 并标记原因，不从预测或本次样本峰值推算。
-- frequency 缺省或为 None 时不执行 FFT，low_freq_error、mid_freq_error、high_freq_error 保持 None。启用时传入包含 boundaries 和 relative_energy_tol 的字典，返回[全部 18 个频域字段](../metrics/README.md)。一维要求真实采样率，二维要求实际 (H,W)。空频段等未定义值写成 JSON null 和 CSV 空值。
+- frequency 缺省或为 None 时 evaluate 不执行 FFT，low_freq_error、mid_freq_error、high_freq_error 保持 None。启用时传入包含 boundaries 和 relative_energy_tol 的字典，返回[全部 18 个频域字段](../metrics/README.md)。一维要求真实采样率，二维要求实际 (H,W)。空频段等未定义值写成 JSON null 和 CSV 空值。
 
 ## 批量任务接口
 

@@ -147,7 +147,7 @@ class Trainer:
 
     def _objective(self, prediction: Tensor, target: Tensor) -> Tensor:
         validate_pair(prediction, target)
-        # Only MSE is registered. Future objectives declare their input layout.
+        # Structured objectives declare the layout required by their transform.
         layout = getattr(self.criterion, "input_layout", "flat")
         inputs = loss_inputs(prediction, target, layout=layout, grid_shape=self.data.get("grid_shape"))
         loss = self.criterion(*inputs)

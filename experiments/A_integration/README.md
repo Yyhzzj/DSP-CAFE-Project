@@ -1,8 +1,25 @@
 # A · 公共框架集成验收
 
+## FFT Loss 公共入口与 GPU 工作流
+
+基于 PR #7 合并提交 `289714f`，集成郭旭娇 PR #4 的 `572f198`、`12922b2`。验收固定代码 `faf253bf900594dd5a9029730c9ee2fc550e34c7`。Windows、Python 3.11.18、PyTorch 2.6.0+cu124、RTX 4060 Laptop GPU。全量 153 项通过，含 PR #4 的 12 项与新增 6 项，0 跳过。仅做 smoke。
+
+```sh
+python -B -m unittest discover -s tests -v
+python -B -m unittest discover -s tests -p "test_*fft*.py" -v
+python -B scripts/run_gpu_jobs.py --runner cai --device cuda --dry-run
+python -B scripts/run_gpu_jobs.py --runner he --device cuda --dry-run
+```
+
+按[批量指南](../../docs/gpu_workflow.md)去掉 dry-run 可复验。此次使用 `--jobs` 传入两份本地清单，配置、固定版本、预期散列与新登记的六条共享示例相同。CPU 任务前缀 check_cpu_fft，CUDA 前缀 smoke_fft，维度为 sig/img，损失后缀为 mse/fft/fft_weighted。共享清单使用独立的 1d/2d ID 和组名，避免本地验收占用成员任务。两位运行者代号在同一台机器模拟。未验证双机、Linux、云端传输或正式数据。
+
+- [12 组结果](fft_integration.csv)由 collect_results.py 生成，在末尾补入 summary 的最佳及末步 loss、train_mse 和 ZIP 的 SHA256。配置见[一维与二维三损失矩阵](../../configs/experiments/fft/)。每组更新 5 步，评价步 0、2、4、5。四个配对组均有相同组内 pair_key 和初始化散列，三个 config_key 互异。实际更换配置、冲突散列、错误历史预期均被拦截。单独传给 CUDA 子进程错误散列，在 fit 前失败。
+- 各评价点无权 FFT 与 train_mse 最大绝对差 1.20e-7 以内。四个配对组中，两个等价目标的末步 train_mse 均一致。单测另以双精度残差和逆变换核对预测与模型参数梯度。加权 loss 与 train_mse 分列，不能用不同优化目标的数值判断效果。
+- 重载 24 份最佳及末步权重，复算 loss、train_mse 与 frequency_mse。验证 12 张 RGB 输出图。12 份 ZIP 逐文件核对，解压后重跑 collect_results.py。最佳与末步共 432 个频域字段均与原记录相符，含 24 个空值。ZIP 与权重仅保留本地，如需手动共享，使用已有 05_Integration/fft_loss。
+
 ## PR #7 历史校验与频域汇总复测
 
-本轮使用 `985d0def4cd69aa0966ee664a3a02235312c1c04`，全量单元测试 135 项通过，0 跳过。原始记录及其任务版本保留在下节。当前示例任务使用 v2 后缀，旧示例标为 superseded。
+本轮使用 `985d0def4cd69aa0966ee664a3a02235312c1c04`，全量单元测试 135 项通过，0 跳过。原始记录及其任务版本保留在下节。当时的示例任务使用 v2 后缀，旧示例标为 superseded。
 
 [复测 CSV](gpu_workflow_review.csv)来自本机模拟的两位运行者，使用临时清单和独立的 `review7_<设备>_<任务>` ID。用现有 smoke_frequency_signal.yaml 和 smoke_frequency_image.yaml，分别在 CPU、CUDA 通过批量入口完成 TinyMLP + MSE 的 5 步训练。未改动正式参数。
 

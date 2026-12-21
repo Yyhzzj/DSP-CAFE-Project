@@ -2,6 +2,12 @@ job_id,owner,runner,config_path,data_id,data_sha256,git_commit,pair_group,priori
 smoke_cai_rgb_a,蔡雨含,cai,configs/smoke_cafe.yaml,synthetic_rgb,,41cba8b82e2fae19966b347196af6fbccfa9bd13,smoke_rgb_repeat,1,superseded,,,,,,
 smoke_cai_rgb_b,蔡雨含,cai,configs/smoke_cafe.yaml,synthetic_rgb,,41cba8b82e2fae19966b347196af6fbccfa9bd13,smoke_rgb_repeat,2,superseded,,,,,,
 smoke_he_signal,何宣仪,he,configs/smoke_frequency_signal.yaml,sine_1hz,,41cba8b82e2fae19966b347196af6fbccfa9bd13,,1,superseded,,,,,,
-smoke_cai_rgb_a_v2,蔡雨含,cai,configs/smoke_cafe.yaml,synthetic_rgb,,985d0def4cd69aa0966ee664a3a02235312c1c04,smoke_rgb_repeat_v2,1,pending,,,,,,
-smoke_cai_rgb_b_v2,蔡雨含,cai,configs/smoke_cafe.yaml,synthetic_rgb,,985d0def4cd69aa0966ee664a3a02235312c1c04,smoke_rgb_repeat_v2,2,pending,,,,,,
-smoke_he_signal_v2,何宣仪,he,configs/smoke_frequency_signal.yaml,sine_1hz,,985d0def4cd69aa0966ee664a3a02235312c1c04,,1,pending,,,,,,
+smoke_cai_rgb_a_v2,蔡雨含,cai,configs/smoke_cafe.yaml,synthetic_rgb,,985d0def4cd69aa0966ee664a3a02235312c1c04,smoke_rgb_repeat_v2,1,superseded,,,,,,
+smoke_cai_rgb_b_v2,蔡雨含,cai,configs/smoke_cafe.yaml,synthetic_rgb,,985d0def4cd69aa0966ee664a3a02235312c1c04,smoke_rgb_repeat_v2,2,superseded,,,,,,
+smoke_he_signal_v2,何宣仪,he,configs/smoke_frequency_signal.yaml,sine_1hz,,985d0def4cd69aa0966ee664a3a02235312c1c04,,1,superseded,,,,,,
+smoke_fft_1d_mse_v1,蔡雨含,he,configs/experiments/fft/signal_mse.yaml,sine_1hz,,faf253bf900594dd5a9029730c9ee2fc550e34c7,smoke_fft_1d_v1,1,pending,,,,,,bbde6df7cf53ee9ec681e5ef35e88bd055aa2277fd16817a860c42cc51fd57f4
+smoke_fft_1d_uniform_v1,蔡雨含,he,configs/experiments/fft/signal_fft.yaml,sine_1hz,,faf253bf900594dd5a9029730c9ee2fc550e34c7,smoke_fft_1d_v1,2,pending,,,,,,bbde6df7cf53ee9ec681e5ef35e88bd055aa2277fd16817a860c42cc51fd57f4
+smoke_fft_1d_weighted_v1,蔡雨含,he,configs/experiments/fft/signal_fft_weighted.yaml,sine_1hz,,faf253bf900594dd5a9029730c9ee2fc550e34c7,smoke_fft_1d_v1,3,pending,,,,,,bbde6df7cf53ee9ec681e5ef35e88bd055aa2277fd16817a860c42cc51fd57f4
+smoke_fft_2d_mse_v1,蔡雨含,cai,configs/experiments/fft/image_mse.yaml,synthetic_rgb,,faf253bf900594dd5a9029730c9ee2fc550e34c7,smoke_fft_2d_v1,1,pending,,,,,,782b9ca081156076cbbb3a659d8af5762efc9b94fd031e66940880fd63dcde8a
+smoke_fft_2d_uniform_v1,蔡雨含,cai,configs/experiments/fft/image_fft.yaml,synthetic_rgb,,faf253bf900594dd5a9029730c9ee2fc550e34c7,smoke_fft_2d_v1,2,pending,,,,,,782b9ca081156076cbbb3a659d8af5762efc9b94fd031e66940880fd63dcde8a
+smoke_fft_2d_weighted_v1,蔡雨含,cai,configs/experiments/fft/image_fft_weighted.yaml,synthetic_rgb,,faf253bf900594dd5a9029730c9ee2fc550e34c7,smoke_fft_2d_v1,3,pending,,,,,,782b9ca081156076cbbb3a659d8af5762efc9b94fd031e66940880fd63dcde8a

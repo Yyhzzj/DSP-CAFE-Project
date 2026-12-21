@@ -28,7 +28,7 @@ B | 五种模型实现及官方一致性核验 | feature/models | B_model_tests
 
 - third_party/CAFE/ 存放官方子模块，版本和许可见[核验记录](docs/official_code_version.md)。
 - configs/ 存放配置模板和 experiments/ 下的实验配置。data/ 存放本地数据。
-- [datasets.py](datasets.py) 提供图像读取、坐标生成和布局转换。[train.py](train.py) 为测试入口，[trainer.py](trainer.py) 提供训练循环和基础评价。models/、losses/、metrics/ 分别提供五种基线与两个测试模型的注册、损失构造和基础及频域评价入口。验证方法见[集成验收](experiments/A_integration/README.md)。
+- [datasets.py](datasets.py) 提供图像读取、坐标生成和布局转换。[train.py](train.py) 为测试入口，[trainer.py](trainer.py) 提供训练循环和基础评价。models/、losses/、metrics/ 分别提供五种基线与两个测试模型的注册、[mse、fft、fft_weighted 损失](losses/README.md)和基础及频域评价入口。验证方法见[集成验收](experiments/A_integration/README.md)。
 - experiments/ 按上表分工。results/ 保存实验输出。
 - docs/ 保存环境、接口及实验协议。scripts/ 提供检查工具，[tests/](tests/README.md) 包含数据模块单元测试，.github/ 保存协作模板。
 

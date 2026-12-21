@@ -51,7 +51,10 @@ def prepare(cfg: dict) -> tuple[Trainer, Tensor, Tensor]:
     spec = cfg["model"]
     model = build_model(spec["name"], spec["params"], spec["input_dim"], spec["output_dim"])
     model = model.to(device)
-    criterion = build_loss(**cfg["loss"]).to(device)
+    criterion = build_loss(
+        **cfg["loss"], task_type=cfg["experiment"]["task_type"],
+        data=cfg["data"], evaluation=cfg["evaluation"],
+    ).to(device)
     training = cfg["training"]
     optimizer_cls = {"adam": torch.optim.Adam, "sgd": torch.optim.SGD}[training["optimizer"]]
     optimizer = optimizer_cls(model.parameters(), lr=training["learning_rate"],
