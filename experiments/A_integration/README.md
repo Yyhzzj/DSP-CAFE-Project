@@ -1,5 +1,15 @@
 # A · 公共框架集成验收
 
+## GPU 协作 smoke 验收
+
+基于 PR #6 合并提交 `d782d31`，脚本固定为 `41cba8b82e2fae19966b347196af6fbccfa9bd13`。Windows、Python 3.11.18、PyTorch 2.6.0+cu124、RTX 4060 Laptop GPU。113 项基线和 12 项新增测试通过，跳过 0 项。命令见[协作说明](../../docs/gpu_workflow.md)及[测试说明](../../tests/README.md)。
+
+[独立汇总](gpu_workflow_smoke.csv)保留 4 次尝试。用示例清单的本地副本，将任务和组前缀从 smoke 改成 check，避免消耗示例任务。以下两种运行者代号都在本机模拟。未使用第二台实体 GPU、Linux 或真实网盘。
+
+- cai 的两条相同 official_cafe 图像配置各运行 5 步 CUDA。重复提示保留，两项均执行。初始状态哈希相同，run_id 不同，末步 MSE 均为 0.06512448。再次指定成功 ID 会跳过。
+- he 的一维配置先故意指定 64 个零作为预期哈希，训练前拒绝并留下 failed 行。默认跳过该失败项。恢复原始测试配置并显式重试，CPU 完成 5 步，末步 MSE 为 0.75092661，PSNR 为空，原因 no_reference_peak。
+- 三份成功结果经 pack_result.py 在本地打包。重新解压后用 collect_results.py 汇总，三个 run_id 与源记录一致。未提交 ZIP、模型权重和实时状态。所有数值仅验证基础设施。
+
 ## 五模型及二维图像
 
 本轮基线为 PR #5 合并后的 `ccfbf6e`，官方 CAFE 固定在 `e4bfb3309f81f7400a6dc18f8e38d464867c9fba`。在仓库根目录使用 cafe_dsp（Python 3.11.18、torch 2.6.0+cu124、RTX 4060 Laptop GPU）运行。

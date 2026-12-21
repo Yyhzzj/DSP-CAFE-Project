@@ -1,5 +1,7 @@
 # 运行结果
 
+批量任务在 `results/gpu_jobs/<runner>/<job_id>/<尝试ID>/` 下单独保存 job.json 和原有 smoke 目录。运行 `python -B scripts/collect_results.py` 汇总。打包、校验、下载及失败重试见[协作指南](../docs/gpu_workflow.md)。本地 results 产物默认不纳入 Git。
+
 默认每次写入 `results/smoke/<run_id>/`，正式实验未来单独写到 formal。run_id 规则见[实验协议](../docs/experiment_protocol.md)。历史输出不重命名、不覆盖。
 
 | 文件 | 使用方式 |

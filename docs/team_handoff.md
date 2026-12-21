@@ -1,6 +1,10 @@
 # 公共框架交接 · 待全组评审
 
-目前只有 smoke 已验证，正式参数待全组确认。已合并的公共框架与频域模块以 main 为基线。五模型已注册，PR #5 的二维验证已纳入[集成验收](../experiments/A_integration/README.md)。本次在 feature/model-integration 上评审，合并后从 main 同步。
+目前只有 smoke 已验证，正式参数待全组确认。已合并的公共框架与频域模块以 main 为基线。五模型已注册，PR #5 的二维验证已纳入[集成验收](../experiments/A_integration/README.md)。PR #6 已完成模型验收。
+
+## GPU 任务交接
+
+项目沿用下列五人分工。蔡雨含（cai）和何宣仪（he）额外承接 GPU 运行。负责人通过 PR 提交配置、外部数据来源和许可、校验值及[分配清单](../experiments/gpu_jobs.csv)。同组配对交给同一人。两位运行者先按[GPU 协作指南](gpu_workflow.md)核验版本与数据，分别在本机预检、执行和汇总。协调人核对 run_id、初始化散列、失败记录、网盘链接及包校验值。共享清单不承载实时写入，禁止自动提交结果。
 
 ## 差异与处理
 
@@ -31,7 +35,7 @@ python -m pip check
 python scripts/check_environment.py
 ```
 
-上例仅用于新建B分支，其他成员替换个人分支名。已有本地分支直接 git switch 到对应分支，已有远程分支用 `git switch --track origin/分支名`。不得重置他人工作。蔡雨含在 feature/model-integration 进行公共验收。核对子模块提交 `e4bfb3309f81f7400a6dc18f8e38d464867c9fba`，不要编辑 third_party/CAFE。
+上例仅用于新建B分支，其他成员替换个人分支名。已有本地分支直接 git switch 到对应分支，已有远程分支用 `git switch --track origin/分支名`。不得重置他人工作。本轮协作工具在 feature/gpu-workflow 上评审。核对子模块提交 `e4bfb3309f81f7400a6dc18f8e38d464867c9fba`，不要编辑 third_party/CAFE。
 
 ## 谁从哪里开始
 

@@ -77,6 +77,14 @@
 - 一维信号：mse 使用还原后的物理幅值。仅在预先给定正的固定参考峰值 A 时计算 psnr=10 log10(A²/mse)，零误差同上。未给定时 psnr 返回 None 并标记原因，不从预测或本次样本峰值推算。
 - frequency 缺省或为 None 时不执行 FFT，low_freq_error、mid_freq_error、high_freq_error 保持 None。启用时传入包含 boundaries 和 relative_energy_tol 的字典，返回[全部 18 个频域字段](../metrics/README.md)。一维要求真实采样率，二维要求实际 (H,W)。空频段等未定义值写成 JSON null 和 CSV 空值。
 
+## 批量任务接口
+
+[任务清单](../experiments/gpu_jobs.csv)与[数据清单](../data/manifest.csv)由 `data_id` 关联。job_id 标识一次任务分配，一次重试产生新的尝试目录。任务清单中的 git_commit 固定代码，job.json 的 actual_commit 记录启动时 HEAD。配置仍是八段 YAML。脚本先调用 load_config 校验，再以当前解释器启动独立子进程，复用 `train.prepare(cfg)` 和 `Trainer.fit(coords, target)`。仅覆盖运行设备与独立输出根目录。
+
+- 训练前计算全部持久模型状态的 initial_state_sha256。config_key 用于发现重复实验，pair_key 额外排除损失配置。两者均保留实际设备、固定提交和数据校验值。比较范围及基线复用见[协作指南](gpu_workflow.md)。
+- 通过 receipt.json 回传实际训练目录名。只有子进程正常退出、汇总确认完成且预期文件存在才记录 completed。任务失败保留诊断，未生成运行目录时 run_id 为空。
+- collect_results.py 按实际 run_id 核对配置、环境、日志与汇总，分别输出 best 和 final 指标。失败记录不填性能值。信号无参考峰值、零误差 PSNR 和未定义频段保留空值，PSNR 原因沿用原记录。
+
 ## 数据层验收条件
 
 用[官方一致性脚本](../experiments/A_integration/verify_datasets.py)对照正方形和两个方向的矩形，逐点比较并检查 restore 与 flatten 互逆。[单元测试](../tests/test_datasets.py)另测灰度及 RGBA 转 RGB、单点轴、非连续张量、非法尺寸、物理时间间隔和 CPU/CUDA 一致性。
