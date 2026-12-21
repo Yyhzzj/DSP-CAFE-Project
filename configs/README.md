@@ -18,6 +18,15 @@ model:
 
 [5×7 矩形配置](experiments/smoke_rect_5x7.yaml)是可运行的合成图 smoke，默认 CPU，使用 `--device cuda` 可切换设备。另见[二维验证](../experiments/C_image_fitting/README.md)。
 
+## 配对损失 smoke
+
+[六份 CAFE+ 配置](experiments/fft/)分为 signal 与 image 两组，组内只变更 loss 段。MSE 使用空 params，fft 使用与 task_type 相同的 input_layout，fft_weighted 使用 band_weights 和 mix 并要求 evaluation.frequency。详见[损失说明](../losses/README.md)。示例使用已有模型预算、合成规则和五次更新，权重 1:1:2 及 mix=0.5 仅供验收。原 PR #4 的[官方适配器示例](experiments/fft_loss.yaml)单独保留，不混入公共模型配对。
+
+```sh
+python -B train.py --config configs/experiments/fft/signal_fft.yaml --device cpu
+python -B train.py --config configs/experiments/fft/image_fft_weighted.yaml --device cuda
+```
+
 ## 可选频域评价
 
 公共 smoke 配置的 `data.data_id` 请避开 E5 专用前缀 `e5_`。即使关闭频域评价，公共 `train.py` 也会拒绝这些 ID。已有 E5 结果请使用[专用重放入口](../docs/training_smoke.md#e5-专用数据重放)。

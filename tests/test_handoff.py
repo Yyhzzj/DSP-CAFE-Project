@@ -45,12 +45,12 @@ class HandoffTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unregistered model"):
             build_model("typo", {}, 2, 3)
         with self.assertRaisesRegex(ValueError, "Unregistered loss"):
-            build_loss("fft", {})
+            build_loss("unknown_fft", {})
 
     def test_reject_unavailable_choices(self):
         for section, key, bad, message in [
             ("model", "name", "official_cafe_net", "Unregistered model"),
-            ("loss", "name", "fft", "Unregistered loss"),
+            ("loss", "name", "unknown_fft", "Unregistered loss"),
             ("loss", "params", {"weight": 1}, "empty params"),
             ("evaluation", "metrics", ["mse", "psnr", "low_freq_error"], "Unregistered metric"),
             ("evaluation", "reference_peak", 2, "unit peak"),

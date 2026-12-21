@@ -48,7 +48,6 @@ def validate_config(cfg: dict) -> None:
     _keys(model, "model", "name input_dim output_dim params")
     validate_model_params(model["name"], model["params"])
     _keys(cfg["loss"], "loss", "name params")
-    validate_loss(**cfg["loss"])
     evaluation = cfg["evaluation"]
     _keys(evaluation, "evaluation", "metrics reference_peak", optional=("frequency",))
     metrics = evaluation["metrics"]
@@ -103,6 +102,7 @@ def validate_config(cfg: dict) -> None:
         _positive(data["sample_rate_hz"], "sample_rate_hz")
     if evaluation.get("frequency") is not None:
         _validate_frequency(evaluation["frequency"], 1.0 if image else data["sample_rate_hz"] / 2)
+    validate_loss(**cfg["loss"], task_type=exp["task_type"], data=data, evaluation=evaluation)
     for field in ("num_steps", "log_interval"):
         _positive(train[field], field, integer=True)
     _positive(train["learning_rate"], "learning_rate")

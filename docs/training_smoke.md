@@ -18,7 +18,7 @@ python -B -m unittest discover -s tests -v
 
 ## 频域评价预检
 
-新增两份候选配置均调用公共 Trainer。将上面两个频域命令的 cpu 换为 cuda 可检查 GPU。已有配置继续跳过 FFT。启用时在 evaluation.frequency 同时指定 boundaries、relative_energy_tol，详见[配置说明](../configs/README.md)和[字段定义](../metrics/README.md)。
+新增两份候选配置均调用公共 Trainer。将上面两个频域命令的 cpu 换为 cuda 可检查 GPU。没有频域配置的 MSE 示例继续跳过 FFT。启用时在 evaluation.frequency 同时指定 boundaries、relative_energy_tol，详见[配置说明](../configs/README.md)和[字段定义](../metrics/README.md)。
 
 | 用例 | 数据和边界 | 本次 CPU / CUDA 末步 frequency_mse |
 |---|---|---|
@@ -47,7 +47,7 @@ python -B -m experiments.E_frequency_analysis.smoke_frequency_trainer --replay "
 - signal 测试可复制 Tiny 配置，将 task_type 改为 signal、两维参数均改为 1，并把整个 data 替换为 `{data_id: sine, n: 13, sample_rate_hz: 16}`。按真实时间（起点 0 秒）生成 1 Hz 正弦测试信号。可选 evaluation.reference_peak 为正的固定参考峰值。没有峰值时不推断峰值。
 - training 支持 adam 或 sgd，未列出的优化器选项使用记录版本的 PyTorch 默认值。scheduler 为 cosine（T_max=num_steps，eta_min=0）或 null。grad_clip 为正的全局梯度范数上限或 null，关闭裁剪时仍检查非有限梯度。log_interval 和 num_steps 是正整数。
 
-- data.data_id 用于目录和汇总，使用字母、数字、下划线或短横线。loss 当前只接受 `{name: mse, params: {}}`，evaluation.metrics 要求 mse 和 psnr 各出现一次，图像 evaluation.reference_peak 固定填 null。未注册的模型、损失和指标会报错。
+- data.data_id 用于目录和汇总，使用字母、数字、下划线或短横线。loss 接受 [mse、fft、fft_weighted](../losses/README.md)，evaluation.metrics 要求 mse 和 psnr 各出现一次，图像 evaluation.reference_peak 固定填 null。未注册的模型、损失和指标会报错。
 - output.root 是结果根目录。save_checkpoint 和 save_images 默认测试配置均为 true，分别控制两份权重及两张图。信号无图像输出。device.device 为 cpu、cuda 或 auto。
 
 ## 调用和步数语义
@@ -64,7 +64,7 @@ print(trainer.output_dir)
 
 自定义模型可直接构造 `Trainer(model, optimizer, criterion, config, scheduler=None)`。调用方先设种子、准备匹配的设备和优化器，提供与模型一致的配置。每次独立实验重新构造模型、优化器、调度器和 Trainer。fit 接受有序完整的归一化网格和同设备 float32 目标，形状见[接口规范](interface_spec.md)。输入需确保颜色与坐标顺序一致。当前日志使用首个参数组的学习率，调度器按每步无参数调用。
 
-step=0 为初始评价，不更新。每次训练切回 train 模式，清梯度、前向、检查形状、计算 MSELoss、反向、检查梯度和裁剪、更新参数，随后推进调度器一次。step 是已完成的更新数。在整除 log_interval 的步及末步切至 eval，禁用梯度，重新预测。历史中的 train_mse 代表当前权重在训练量程下的全网格误差，区别于这次更新前用于求梯度的 loss。learning_rate 为此次更新使用的值，第 0 步为初始值，checkpoint 中优化器保存下一步的值。elapsed_time 为累计秒数，含初始评价、训练、调度和周期评价，每段起止同步 CUDA，排除数据准备、CSV 写入和权重写盘。
+step=0 为初始评价，不更新。每次训练切回 train 模式，清梯度、前向、检查形状、调用当前配置的损失函数、反向、检查梯度和裁剪、更新参数，随后推进调度器一次。step 是已完成的更新数。在整除 log_interval 的步及末步切至 eval，禁用梯度，重新预测。历史中的 train_mse 代表当前权重在训练量程下的全网格误差，区别于这次更新前用于求梯度的 loss。learning_rate 为此次更新使用的值，第 0 步为初始值，checkpoint 中优化器保存下一步的值。elapsed_time 为累计秒数，含初始评价、训练、调度和周期评价，每段起止同步 CUDA，排除数据准备、CSV 写入和权重写盘。
 
 图像评价将归一化的预测与目标分别映射为 p/2+0.5，未归一化时直接使用。按照官方常规入口计算全通道 mse 及 −10 log10(mse)，不裁剪、不加 epsilon。信号 mse 使用原幅值，指定参考峰值 A 时 PSNR 为 10 log10(A²/mse)，缺省时返回 None 和 no_reference_peak。最佳图像取评价点中最高 PSNR，信号取最低 MSE，同分保留最早一步。初始状态参与选择。
 

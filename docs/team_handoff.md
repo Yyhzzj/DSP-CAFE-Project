@@ -11,7 +11,7 @@
 | 交接前 | 本轮规则 | 仍需完成 |
 |---|---|---|
 | 规划模板与运行 YAML 字段不同，输出和参考峰值散落 | 八段配置，output.root 与 evaluation.reference_peak 各有唯一来源 | 正式参数、数据 ID、预算与 formal 验证 |
-| 入口分支直接选择模型和 MSE | build_model、build_loss，未注册项报错 | 正式模型预算、FFT Loss 及等价性 |
+| 入口分支直接选择模型和 MSE | build_model、build_loss，未注册项报错 | 正式模型预算、频段权重与 mix |
 | 基础评价位于训练循环文件 | metrics.evaluate 按需返回 18 个频域字段，loss 独立 | 正式边界及探索脚本迁移 |
 | 日志、汇总命名和 run_id 不统一 | metrics.csv、summary.json，标识含数据 ID 和唯一后缀 | 历史目录原样保留 |
 | 无图像输出 | 最佳模型重建、逐通道绝对误差，裁剪只用于显示 | 正式对照图与分析 |
@@ -55,7 +55,7 @@ python scripts/check_environment.py
 
 ### 郭旭娇 · feature/fft-loss
 
-负责 FFT Loss、无权 FFT 与 MSE 等价性验证和频率加权优化。阅读[损失接入](../losses/README.md)与接口的损失章节。在 losses/、experiments/D_fft_optimization/ 和对应测试开发。已有 loss_inputs 统一适配，两输入均保留梯度，禁止在损失内重复 reshape。等待权重和组合策略评审，不改模型或频段评价。先补测奇偶长度、非方形、多通道、反向梯度及无权等价性，再讨论加权。
+负责 FFT Loss、无权 FFT 与 MSE 等价性验证和频率加权优化。阅读[损失接入](../losses/README.md)与接口的损失章节。在 losses/、experiments/D_fft_optimization/ 和对应测试开发。已有 loss_inputs 统一适配，两输入均保留梯度，禁止在损失内重复 reshape。等待权重和组合策略评审，不改模型或频段评价。PR #4 的均匀与加权实现已接入公共配置。通过[配对 smoke](../configs/experiments/fft/)核对同一初始状态下的梯度、日志及重载。涉及正式实验的变更另行评审。
 
 ### 何宣仪 · feature/frequency-metrics
 

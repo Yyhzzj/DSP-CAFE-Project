@@ -24,9 +24,9 @@
 
 ## 频段评价对照
 
-- 单独控制 evaluation.frequency。缺省或 null 时跳过 FFT。启用时两组使用相同的采样率或网格、量程、频段边界、relative_energy_tol 和评价时点。正式参数待确认，10/25 Hz 和归一化半径 1/3、2/3 仅为候选。
+- 单独控制 evaluation.frequency。缺省或 null 时跳过评价 FFT。均匀 fft 损失仍计算频谱，fft_weighted 必须启用频域评价并复用其边界。启用时两组使用相同的采样率或网格、量程、频段边界、relative_energy_tol 和评价时点。正式参数待确认，10/25 Hz 和归一化半径 1/3、2/3 仅为候选。
 - 采用完整双边正交 FFT，含 DC，按[频段定义](../metrics/README.md)报告分段结果。检查三段 mse_contribution 的和与总评价 mse 在浮点容差内一致。各段 freq_error 使用各段自身的分母，不直接相加。零目标能量时不以 0 替代未定义的相对误差。
-- 频域指标只参与评价。对比计时时同步记录是否启用，不能把本次 Parseval 检查等同于未来 FFT Loss 的梯度验证。
+- 频域指标只参与评价。对比计时时同步记录是否启用，不能把本次 Parseval 检查等同于独立的 FFT Loss 梯度验证。
 
 ## 归档与复查
 
