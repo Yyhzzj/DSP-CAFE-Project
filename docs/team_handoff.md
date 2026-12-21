@@ -31,7 +31,7 @@ python -m pip check
 python scripts/check_environment.py
 ```
 
-上例仅用于新建曾洢娜分支，其他成员替换个人分支名。已有本地分支直接 git switch 到对应分支，已有远程分支用 `git switch --track origin/分支名`。不得重置他人工作。蔡雨含在 feature/frequency-integration 完成本次集成。核对子模块提交 `e4bfb3309f81f7400a6dc18f8e38d464867c9fba`，不要编辑 third_party/CAFE。
+上例仅用于新建B分支，其他成员替换个人分支名。已有本地分支直接 git switch 到对应分支，已有远程分支用 `git switch --track origin/分支名`。不得重置他人工作。蔡雨含在 feature/frequency-integration 完成本次集成。核对子模块提交 `e4bfb3309f81f7400a6dc18f8e38d464867c9fba`，不要编辑 third_party/CAFE。
 
 ## 谁从哪里开始
 
@@ -41,7 +41,7 @@ python scripts/check_environment.py
 
 负责公共训练框架、数据接口、配置、日志、GitHub 管理、集成测试与协调。阅读[源码核验](official_implementation_analysis.md)和[结果格式](../results/README.md)。维护 datasets.py、train.py、trainer.py、training_config.py、configs/、experiments/A_integration/ 及公共测试。已有全网格、调度和异常记录；接收各模块 PR 后核对输入布局、注册校验与输出字段。等待各负责人交付与全组定稿，不代写各算法。补测两种模型在 CPU 和可用 CUDA 上的四条链路、异常和重载。
 
-### 曾洢娜 · feature/models
+### B · feature/models
 
 负责 MLP、RFF、RFF+Chebyshev、CAFE、CAFE+ 与模型测试。阅读[官方对应关系](official_implementation_analysis.md)和[模型入口](../models/README.md)。在 models/ 下按模型新增文件，在 models/__init__.py 的 MODEL_REGISTRY 注册，测试放 tests/ 与 experiments/B_model_tests/。先直接用 `build_model(name, params, input_dim, output_dim)` 创建网络，按运行说明注入 Trainer。配置接入须与蔡雨含同步参数校验。已有的 official_cafe 对应 CAFE+ 结构。待确认宽度与参数量预算，不改训练循环、损失或评价。补测单点、一维、二维前反向和参数量，核对适用的官方输出。
 
