@@ -181,6 +181,10 @@ class Trainer:
 
     def fit(self, coords: Tensor, target: Tensor) -> list[dict]:
         """Log step zero and post-update metrics, including the final update."""
+        if self.exp["kind"] not in ("smoke", "pilot"):
+            raise ValueError("Formal training is disabled")
+        if coords.is_cuda and self.exp["kind"] == "pilot":
+            torch.cuda.reset_peak_memory_stats(coords.device)
         path, summary = self._start_run(coords.device)
         steps = self.options["num_steps"]
         history = []
@@ -242,6 +246,11 @@ class Trainer:
             )
             raise
         finally:
+            if self.exp["kind"] == "pilot":
+                summary["peak_allocated_bytes"] = (
+                    torch.cuda.max_memory_allocated(coords.device) if coords.is_cuda else None)
+                summary["peak_reserved_bytes"] = (
+                    torch.cuda.max_memory_reserved(coords.device) if coords.is_cuda else None)
             summary.update(completed_steps=completed, elapsed_time=elapsed,
                            wall_time=perf_counter() - started, best=_json_row(best) if best else None)
             _write_json(path / "summary.json", summary)

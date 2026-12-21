@@ -29,7 +29,7 @@ METRICS = LEGACY + EXTRA
 FIELDS = IDENTITY + DETAIL + [
     f"{label}_{metric}" for group in (LEGACY, EXTRA)
     for label in ("best", "final") for metric in group
-]
+] + ["kind", "peak_allocated_bytes", "peak_reserved_bytes", "wall_time"]
 
 
 def read(path):
@@ -42,6 +42,9 @@ def describe(path):
     cfg = yaml.safe_load((path / "config.yaml").read_text(encoding="utf-8"))
     require(summary["run_id"] == path.name, "run_id differs from directory")
     info = {k: env.get(k) for k in "gpu python torch torchvision numpy pyyaml cuda_build".split()}
+    info["kind"] = cfg["experiment"]["kind"]
+    for name in ("peak_allocated_bytes", "peak_reserved_bytes", "wall_time"):
+        info[name] = summary.get(name)
     for key in ("device", "trainable_parameters", "total_parameters", "completed_steps", "elapsed_time"):
         info[key] = summary.get(key)
     info.update(model=cfg["model"]["name"], loss=cfg["loss"]["name"],
@@ -93,7 +96,9 @@ def collect(roots):
             if job.get("run_id"):
                 run_id = job["run_id"]
                 require(Path(run_id).name == run_id and run_id not in (".", ".."), "Invalid run_id")
-                path = file.parent / "smoke" / run_id
+                kind = job.get("kind", "smoke")
+                require(kind in ("smoke", "pilot"), "Unexpected run kind")
+                path = file.parent / kind / run_id
                 row["result_path"] = display_path(path)
                 require(run_id not in seen, f"Duplicate run_id: {run_id}")
                 seen.add(run_id)

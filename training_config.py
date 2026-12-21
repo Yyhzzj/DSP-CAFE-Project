@@ -12,6 +12,7 @@ import yaml
 from losses import validate_loss
 from metrics import BASE_METRICS
 from models import validate_model_params
+from pilot_data import validate_pilot
 
 
 def _keys(section: dict, name: str, fields: str, *, optional: tuple[str, ...] = ()) -> None:
@@ -63,8 +64,8 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("Output switches must be boolean")
     _keys(train, "training", "num_steps learning_rate optimizer weight_decay scheduler grad_clip log_interval")
     _keys(cfg["device"], "device", "device")
-    if exp["kind"] != "smoke" or exp["task_type"] not in ("image", "signal"):
-        raise ValueError("Expected kind=smoke and task_type=image or signal")
+    if exp["kind"] not in ("smoke", "pilot") or exp["task_type"] not in ("image", "signal"):
+        raise ValueError("Expected kind=smoke or pilot and task_type=image or signal")
     name = exp["experiment_name"]
     if not isinstance(name, str) or not re.fullmatch(r"[\w-]+", name):
         raise ValueError("Use letters, digits, underscores or hyphens for experiment_name")
@@ -115,6 +116,10 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("Expected adam/sgd and cosine/null")
     if cfg["device"]["device"] not in ("cpu", "cuda", "auto"):
         raise ValueError("device must be cpu, cuda or auto")
+    if exp["kind"] == "pilot":
+        validate_pilot(cfg)
+    elif data["data_id"].startswith("p1_"):
+        raise ValueError("Pilot inputs require kind=pilot")
 
 
 def load_config(path: str | Path) -> dict:

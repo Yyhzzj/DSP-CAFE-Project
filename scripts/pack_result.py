@@ -22,7 +22,8 @@ def pack(run, output):
     metadata = attempt / "job.json"
     job = json.loads(metadata.read_text(encoding="utf-8"))
     identifier(job["job_id"])
-    require(run.name == job["run_id"] and run.parent.name == "smoke"
+    require(run.name == job["run_id"] and run.parent.name in ("smoke", "pilot")
+            and run.parent.name == job.get("kind", "smoke")
             and job["status"] == "completed", "Expected a completed batch run")
     details = describe(run)
     require(details.get("status", "completed") == "completed"

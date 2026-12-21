@@ -1,4 +1,4 @@
-"""Command-line entry for full-grid smoke tests, not formal experiments."""
+"""Command-line entry for full-grid smoke and pilot runs."""
 
 import argparse
 from copy import deepcopy
@@ -24,6 +24,8 @@ def smoke_data(cfg: dict, device: torch.device) -> tuple[Tensor, Tensor]:
         )
 
     if cfg["experiment"]["task_type"] == "signal":
+        if cfg["experiment"]["kind"] == "pilot":
+            raise ValueError("1D pilot pending the owner's signal module; no smoke fallback")
         coords, time_s = make_1d_coordinates(data["n"], data["sample_rate_hz"], device=device)
         return coords, torch.sin(2 * torch.pi * time_s).float()
 

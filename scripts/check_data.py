@@ -100,6 +100,9 @@ def validate_data(job, cfg, entries, root=ROOT):
     require(key in entries and key == data["data_id"], f"{key}: data_id mismatch")
     require(not key.startswith("e5_"), "Use the dedicated E5 replay entry")
     row = entries[key]
+    if key.startswith("p1_"):
+        require(cfg["experiment"]["kind"] == "pilot", "Pilot inputs require kind=pilot")
+        require(row["path"], "Pilot signal generator not registered yet")
     require(job["data_sha256"] == row["sha256"], f"{key}: job SHA256 mismatch")
     if row["path"]:
         require(data.get("data_path") and relative(data["data_path"]) == relative(row["path"]),
