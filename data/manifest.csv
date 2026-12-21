@@ -1,0 +1,4 @@
+data_id,path,size_bytes,sha256,source,license,generator,parameters
+sine_1hz,,,,train.smoke_data,project smoke,sine_1hz,"{""n"":128,""sample_rate_hz"":128.0}"
+synthetic_rgb,,,,train.smoke_data,project smoke,coordinate_rgb,"{""grid_shape"":[8,12],""normalize"":true}"
+rect_5x7_synthetic,,,,train.smoke_data,project smoke,coordinate_rgb,"{""grid_shape"":[5,7],""normalize"":true}"

@@ -11,6 +11,7 @@ venv/
 .pytest_cache/
 /data/*
 !/data/README.md
+!/data/manifest.csv
 *.pth
 *.pth.tmp
 *.pt
@@ -26,5 +27,8 @@ venv/
 *.tar*
 *.bin
 events.out.tfevents.*
-/results/**/intermediates/
-/results/**/checkpoints/
+/results/*
+!/results/README.md
+*.7z
+*.rar
+*.tgz
