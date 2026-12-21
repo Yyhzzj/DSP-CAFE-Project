@@ -1,5 +1,7 @@
 # 双机 GPU 实验协作
 
+**双机交接验收请直接使用[专用操作清单](dual_gpu_handoff.md)。** 当前清单同时保留六项 FFT 配对示例，省略 `--job-id` 会选择该运行者的全部可运行任务。交接只运行 `handoff_cai_v1` 和 `handoff_he_v1`，各自在对应的真实电脑上执行。
+
 当前只接受 `kind: smoke`。正式入口继续关闭，等待全组确认实验协议、数据和参数。下述命令在仓库根目录、已激活的 cafe_dsp 环境执行。公共脚本不安装依赖、不切换分支、不提交 Git、不访问 Google Drive。
 
 ## 1. 负责人准备数据和配置
@@ -111,3 +113,5 @@ python -B scripts/collect_results.py --root results/received/cai --root results/
 4. 接收者下载到 results/received，在 PowerShell 用 `Get-FileHash -Algorithm SHA256 文件名.zip` 或 Linux 用 `sha256sum 文件名.zip` 对照登记值。仅解压可信且匹配的包，每份单独解压到 `results/received/<runner>/<job_id>__<run_id>/`，保留 job.json 和 smoke 的相对位置。由协调人执行第三条命令。多个 root 必须互不重叠，重复 run_id、汇总与日志不一致或输出文件已存在均应先排查。两人只交换产物，不互相修改本机队列状态。
 
 验收记录见 [A 组 GPU 协作复测](../experiments/A_integration/README.md)。
+
+Windows 路径过长时，双机清单会将本地外层接收目录缩短为 `<job_id>__<run_id 的末段>`。ZIP 文件名和包内目录保留完整 run_id，遇到目标重名即停止。汇总仍以 job.json 中的完整标识为准。

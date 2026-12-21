@@ -6,6 +6,8 @@
 
 ## 双机 GPU 协作
 
+首次跨机交接请按[蔡雨含与何宣仪的独立清单](docs/dual_gpu_handoff.md)各执行一项。只运行自己的 `handoff_*` 任务，命令必须带 `--job-id`。下方通用预检会列出其他任务。
+
 负责人提交 YAML、[数据清单](data/manifest.csv)和[任务分配](experiments/gpu_jobs.csv)。蔡雨含使用 `cai`，何宣仪使用 `he`。运行者先执行 `python -B scripts/run_gpu_jobs.py --runner cai --device cpu --dry-run`，按分工替换 runner。当前示例仅用于 smoke。任务状态与产物保存在本地 results，打包后手动通过 Google Drive 共享。详见[操作与重试说明](docs/gpu_workflow.md)。
 
 ## 研究目标与技术路线
