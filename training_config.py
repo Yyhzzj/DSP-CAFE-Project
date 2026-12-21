@@ -57,6 +57,9 @@ def validate_config(cfg: dict) -> None:
         _positive(value, key, integer=key != "rff_scale")
     _keys(cfg["loss"], "loss", "name params")
     validate_loss(**cfg["loss"])
+    if (cfg["loss"]["name"] == "fft"
+            and cfg["loss"]["params"]["input_layout"] != exp["task_type"]):
+        raise ValueError("FFT input_layout must match experiment.task_type")
     evaluation = cfg["evaluation"]
     _keys(evaluation, "evaluation", "metrics reference_peak", optional=("frequency",))
     metrics = evaluation["metrics"]
