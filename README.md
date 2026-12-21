@@ -4,6 +4,10 @@
 
 **团队入口**　先读[交接清单](docs/team_handoff.md)、[接口规范](docs/interface_spec.md)和[实验协议](docs/experiment_protocol.md)。当前仅开放 smoke 验证，正式接口待五人评审。
 
+## 双机 GPU 协作
+
+负责人提交 YAML、[数据清单](data/manifest.csv)和[任务分配](experiments/gpu_jobs.csv)。蔡雨含使用 `cai`，何宣仪使用 `he`。运行者先执行 `python -B scripts/run_gpu_jobs.py --runner cai --device cpu --dry-run`，按分工替换 runner。当前示例仅用于 smoke。任务状态与产物保存在本地 results，打包后手动通过 Google Drive 共享。详见[操作与重试说明](docs/gpu_workflow.md)。
+
 ## 研究目标与技术路线
 
 1. 固定[官方 CAFE](https://github.com/JunboKe0619/CAFE) 版本，核对数据预处理、坐标和模型行为。
@@ -30,7 +34,7 @@ B | 五种模型实现及官方一致性核验 | feature/models | B_model_tests
 
 ## 获取官方代码与环境配置
 
-需先取得私有仓库权限。交接 PR 合并前请按交接清单切换到框架分支。已有克隆可直接在根目录执行最后一行。
+需先取得私有仓库权限。公共框架已合并，按交接清单核对任务所需提交。已有克隆可直接在根目录执行最后一行。
 
 ```sh
 git clone --recurse-submodules https://github.com/Yyhzzj/DSP-CAFE-Project.git

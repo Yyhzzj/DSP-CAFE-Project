@@ -1,5 +1,25 @@
 # A · 公共框架集成验收
 
+## PR #7 历史校验与频域汇总复测
+
+本轮使用 `985d0def4cd69aa0966ee664a3a02235312c1c04`，全量单元测试 135 项通过，0 跳过。原始记录及其任务版本保留在下节。当前示例任务使用 v2 后缀，旧示例标为 superseded。
+
+[复测 CSV](gpu_workflow_review.csv)来自本机模拟的两位运行者，使用临时清单和独立的 `review7_<设备>_<任务>` ID。用现有 smoke_frequency_signal.yaml 和 smoke_frequency_image.yaml，分别在 CPU、CUDA 通过批量入口完成 TinyMLP + MSE 的 5 步训练。未改动正式参数。
+
+- 以同一 ID 重新预检，哈希吻合时跳过。分别篡改临时清单的 data_sha256 和 initial_state_sha256 均在调度前拒绝。
+- 用 pack_result.py 将四个结果打包至临时的 `05_Integration/gpu_workflow`，解压后重新汇总。四个 run_id 均一致，最佳与末步共 144 个频域字段值（含空值）与原始 summary.json 一致。保留旧列顺序，另用原始三次成功和一次失败记录验证旧格式读取。未向云端上传。
+- 复测使用同一台 Windows 电脑。命令与目录说明见[GPU 协作指南](../../docs/gpu_workflow.md)。
+
+## GPU 协作 smoke 首轮验收
+
+基于 PR #6 合并提交 `d782d31`，脚本固定为 `41cba8b82e2fae19966b347196af6fbccfa9bd13`。Windows、Python 3.11.18、PyTorch 2.6.0+cu124、RTX 4060 Laptop GPU。113 项基线和 12 项新增测试通过，跳过 0 项。命令见[协作说明](../../docs/gpu_workflow.md)及[测试说明](../../tests/README.md)。
+
+[独立汇总](gpu_workflow_smoke.csv)保留 4 次尝试。用示例清单的本地副本，将任务和组前缀从 smoke 改成 check，避免消耗示例任务。以下两种运行者代号都在本机模拟。未使用第二台实体 GPU、Linux 或真实网盘。
+
+- cai 的两条相同 official_cafe 图像配置各运行 5 步 CUDA。重复提示保留，两项均执行。初始状态哈希相同，run_id 不同，末步 MSE 均为 0.06512448。再次指定成功 ID 会跳过。
+- he 的一维配置先故意指定 64 个零作为预期哈希，训练前拒绝并留下 failed 行。默认跳过该失败项。恢复原始测试配置并显式重试，CPU 完成 5 步，末步 MSE 为 0.75092661，PSNR 为空，原因 no_reference_peak。
+- 三份成功结果经 pack_result.py 在本地打包。重新解压后用 collect_results.py 汇总，三个 run_id 与源记录一致。未提交 ZIP、模型权重和实时状态。所有数值仅验证基础设施。
+
 ## 五模型及二维图像
 
 本轮基线为 PR #5 合并后的 `ccfbf6e`，官方 CAFE 固定在 `e4bfb3309f81f7400a6dc18f8e38d464867c9fba`。在仓库根目录使用 cafe_dsp（Python 3.11.18、torch 2.6.0+cu124、RTX 4060 Laptop GPU）运行。
