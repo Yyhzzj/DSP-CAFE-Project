@@ -19,8 +19,17 @@ IDENTITY = ("job_id owner runner pair_group status run_id git_commit actual_comm
             "started_utc elapsed_seconds error_message").split()
 DETAIL = ("model loss seed task_type device gpu python torch torchvision numpy pyyaml cuda_build "
           "trainable_parameters total_parameters completed_steps elapsed_time best_step").split()
-METRICS = "mse psnr psnr_reason low_freq_error mid_freq_error high_freq_error".split()
-FIELDS = IDENTITY + DETAIL + [f"{label}_{m}" for label in ("best", "final") for m in METRICS]
+# Keep the existing CSV prefix intact for readers that rely on column positions.
+LEGACY = "mse psnr psnr_reason low_freq_error mid_freq_error high_freq_error".split()
+EXTRA = ["frequency_mse", "frequency_time_mse", "parseval_error"] + [
+    f"{band}_{stat}" for band in ("low", "mid", "high")
+    for stat in ("bin_count", "mse_contribution", "error_share", "relative_energy_error")
+]
+METRICS = LEGACY + EXTRA
+FIELDS = IDENTITY + DETAIL + [
+    f"{label}_{metric}" for group in (LEGACY, EXTRA)
+    for label in ("best", "final") for metric in group
+]
 
 
 def read(path):
@@ -55,7 +64,12 @@ def describe(path):
             require(record["step"] == summary["completed_steps"], "Incorrect final step")
         for field in METRICS:
             value = record.get(field)
-            if value is not None and field != "psnr_reason":
+            if field in record and field not in ("psnr", "psnr_reason"):
+                cell = logged.get(field)
+                actual = None if cell in (None, "") else float(cell)
+                require(actual == value, f"{label} {field} differs from CSV")
+            elif field == "psnr" and value is not None:
+                # Exact matches have a null JSON PSNR and an infinite CSV PSNR.
                 require(float(logged[field]) == value, f"{label} {field} differs from CSV")
             info[f"{label}_{field}"] = value
     return info

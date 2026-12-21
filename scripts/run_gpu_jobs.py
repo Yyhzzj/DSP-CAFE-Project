@@ -37,7 +37,8 @@ def read_jobs(path):
         require(job["owner"] and job["runner"] in ("cai", "he"), f"{key}: owner/runner")
         require(not job["result_url"] or job["result_url"].startswith("https://"),
                 f"{key}: result_url must use HTTPS")
-        require(job["status"] in ("pending", "running", "completed", "failed"), f"{key}: status")
+        require(job["status"] in ("pending", "running", "completed", "failed", "superseded"),
+                f"{key}: status")
         require(re.fullmatch(r"[1-9][0-9]*", job["priority"]), f"{key}: priority")
         require(re.fullmatch("[0-9a-f]{40}", job["git_commit"]), f"{key}: git_commit")
         identifier(job["data_id"])
@@ -100,6 +101,32 @@ def signature(job, cfg, device, *, paired=False):
     return fingerprint([job["git_commit"], job["data_sha256"], spec])
 
 
+def completed_hash(record):
+    """Validate the measured state, including expectations inherited from a pair."""
+    measured = record.get("initial_state_sha256")
+    expected = record.get("expected_initial_sha256")
+    require(isinstance(measured, str) and re.fullmatch("[0-9a-f]{64}", measured)
+            and (not expected or expected == measured),
+            f"{record['job_id']}: missing or inconsistent completed initial_state_sha256")
+    return measured
+
+
+def check_history(jobs, records):
+    """Check identity before eligibility, including skipped jobs and failed retries."""
+    by_id = {job["job_id"].lower(): job for job in jobs}
+    keys = ("job_id", "runner", "config_path", "git_commit", "data_id", "data_sha256", "pair_group")
+    for old in records:
+        job = by_id.get(old["job_id"].lower())
+        if job is None:
+            continue
+        for key in keys:
+            require(job[key] == old.get(key), f"{job['job_id']}: {key} changed, use a new ID")
+        if old["status"] == "completed":
+            measured = completed_hash(old)
+            require(not job["initial_state_sha256"] or job["initial_state_sha256"] == measured,
+                    f"{job['job_id']}: initial_state_sha256 differs from completed run")
+
+
 def preflight(job, jobs, entries, device, records):
     actual = verify_version(job["git_commit"], relative(job["config_path"]).as_posix())
     cfg = config_for(job, validate=True)
@@ -109,8 +136,9 @@ def preflight(job, jobs, entries, device, records):
     pair_key = signature(job, cfg, device, paired=True)
     key = signature(job, cfg, device)
     hashes = {job["initial_state_sha256"]}
+    shared = []
     for other in jobs:
-        if job == other:
+        if job == other or other["status"] == "superseded":
             continue
         paired = group and group == other["pair_group"]
         try:
@@ -129,23 +157,34 @@ def preflight(job, jobs, entries, device, records):
         if (other["status"] == "completed" and isinstance(spec.get("loss"), dict)
                 and spec["loss"].get("name") == "mse"
                 and signature(other, spec, device, paired=True) == pair_key):
-            print("Check shared MSE baseline, including device and initial hash:",
-                  other["job_id"], other["result_url"] or other["run_id"])
+            shared.append(other)
+    candidates = []
     for old in records:
         if old["status"] != "completed":
             continue
         if group and old["pair_group"] == group:
+            require(old.get("data_sha256") == job["data_sha256"],
+                    f"{group}: prior pair data_sha256 differs")
             require(old["pair_key"] == pair_key and old["runner"] == job["runner"],
                     f"{group}: prior pair settings differ")
-            hashes.add(old["initial_state_sha256"])
-        if old["config_key"] == key:
-            print(f"Reusable result candidate: {old['job_id']} {old['run_id']}")
-        elif old["pair_key"] == pair_key and old["loss"] == "mse":
-            print(f"Reusable MSE candidate: {old['job_id']} {old['run_id']}")
+            hashes.add(completed_hash(old))
+        if old.get("data_sha256") == job["data_sha256"] and (
+                old["config_key"] == key or (old["pair_key"] == pair_key and old["loss"] == "mse")):
+            candidates.append(old)
     hashes.discard("")
     require(len(hashes) <= 1, "Conflicting initial model hashes")
+    expected = next(iter(hashes), "")
+    for other in shared:
+        if not expected or other["initial_state_sha256"] == expected:
+            print("Check shared MSE baseline, including device and initial hash:",
+                  other["job_id"], other["result_url"] or other["run_id"])
+    for old in candidates:
+        measured = completed_hash(old)
+        if not expected or measured == expected:
+            kind = "result" if old["config_key"] == key else "MSE"
+            print(f"Reusable {kind} candidate: {old['job_id']} {old['run_id']}")
     meta = dict(actual_commit=actual, config_key=key, pair_key=pair_key, loss=cfg["loss"]["name"])
-    return cfg, meta, next(iter(hashes), "")
+    return cfg, meta, expected
 
 
 def read_json(path):
@@ -160,7 +199,7 @@ def eligible(job, records, retry):
     previous = [r for r in records if r["job_id"] == job["job_id"]]
     if any(r["status"] in ("completed", "running") for r in previous):
         return False
-    if job["status"] in ("completed", "running"):
+    if job["status"] in ("completed", "running", "superseded"):
         return False
     return retry if previous or job["status"] == "failed" else True
 
@@ -238,18 +277,14 @@ def execute(job, jobs, records, args):
 
 def batch(args, jobs):
     records = history(RESULTS)
-    for job in jobs:
-        for old in records:
-            if job["job_id"].lower() == old["job_id"].lower():
-                keys = ("job_id", "runner", "config_path", "git_commit", "data_id", "pair_group")
-                require(all(job[k] == old[k] for k in keys),
-                        f"{job['job_id']}: existing attempt conflicts with assignment, use a new ID")
+    check_history(jobs, records)
     failures = 0
     for job in sorted(jobs, key=lambda j: int(j["priority"])):
         if job["runner"] != args.runner or (args.job_id and args.job_id != job["job_id"]):
             continue
         if not eligible(job, records, args.retry_failed):
-            print("SKIP", job["job_id"], "check status or --retry-failed")
+            print("SKIP", job["job_id"], "superseded" if job["status"] == "superseded"
+                  else "check status or --retry-failed")
             continue
         if not execute(job, jobs, records, args):
             failures += 1
