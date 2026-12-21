@@ -1,6 +1,6 @@
 # 双机 GPU 实验协作
 
-当前只接受 `kind: smoke`。正式入口继续关闭，等待 FFT Loss 集成与五人确认实验协议。下述命令在仓库根目录、已激活的 cafe_dsp 环境执行。公共脚本不安装依赖、不切换分支、不提交 Git、不访问 Google Drive。
+当前只接受 `kind: smoke`。正式入口继续关闭，等待全组确认实验协议、数据和参数。下述命令在仓库根目录、已激活的 cafe_dsp 环境执行。公共脚本不安装依赖、不切换分支、不提交 Git、不访问 Google Drive。
 
 ## 1. 负责人准备数据和配置
 
@@ -39,7 +39,7 @@ python -B scripts/check_data.py --data-id synthetic_rgb
 | run_id、result_path、result_url | 分配时留空。归档时分别记录实际运行 ID、相对目录和有访问限制的 HTTPS 分享链接 |
 | elapsed_seconds、error_message | 分配时留空。本地按每次尝试记录耗时与错误 |
 
-示例均为 smoke。两个 cai 图像任务刻意复用同一配置、不同 ID，用于验证同种子配对。he 的一维任务验证频域指标和空 PSNR。三项均沿用已有配置，不确定正式参数。 原始示例保留旧提交和 ID，当前用带 v2 后缀的示例。更换数据散列、代码版本或配置时请新建 ID，勿就地改写历史任务。
+本轮 [CAFE+ 配对示例](../configs/experiments/fft/)仅用于 smoke。he 的一维组为 `smoke_fft_1d_v1`，cai 的矩形图像组为 `smoke_fft_2d_v1`。每组使用同一份初始模型散列，按 mse、uniform（fft）、weighted（fft_weighted）顺序执行。三份 YAML 只改变 loss。边界、权重、mix、步数及种子均为测试值。每组固定一种设备，跨设备复验需另建任务 ID 和组 ID。历史示例（含 v2）保留旧版本和 ID，标记 superseded。更换数据散列、配置或固定版本时使用新 ID。
 
 ## 3. 运行者同步和预检
 
@@ -66,8 +66,8 @@ python -B scripts/run_gpu_jobs.py --runner he --device cuda --dry-run
 ```sh
 python -B scripts/run_gpu_jobs.py --runner cai --device cuda
 python -B scripts/run_gpu_jobs.py --runner he --device cuda
-python -B scripts/run_gpu_jobs.py --runner cai --device cuda --job-id smoke_cai_rgb_a_v2
-python -B scripts/run_gpu_jobs.py --runner he --device cuda --job-id smoke_he_signal_v2 --retry-failed
+python -B scripts/run_gpu_jobs.py --runner cai --device cuda --job-id smoke_fft_2d_mse_v1
+python -B scripts/run_gpu_jobs.py --runner he --device cuda --job-id smoke_fft_1d_weighted_v1 --retry-failed
 ```
 
 - 正常路径为 pending → running → completed。任务预检或子进程失败则记 failed，继续处理其他可运行任务，整批返回非零。清单级错误如重复 ID、跨运行者的 pair_group 会在分配前直接拒绝。默认跳过已完成、运行中和失败的任务。`--retry-failed` 额外允许失败任务，不覆盖旧尝试。只想重试一条时同时传 job-id。
@@ -78,7 +78,7 @@ python -B scripts/run_gpu_jobs.py --runner he --device cuda --job-id smoke_he_si
 
 ## 5. 配对检查与 MSE 基线复用
 
-同组固定代码、设备、数据及顺序、量程、模型结构、种子、训练与评价设置、保存开关。比较时忽略实验名和输出根目录，设备使用命令行实际指定值。pair_key 排除 loss 整段，config_key 包含损失及其参数。未来 CAFE+ 的 MSE 与 FFT Loss 对照只允许损失和专属参数变化。公共校验仍拒绝未注册损失和 formal。
+同组固定代码、设备、数据及顺序、量程、模型结构、种子、训练与评价设置、保存开关。比较时忽略实验名和输出根目录，设备使用命令行实际指定值。pair_key 排除 loss 整段，config_key 包含损失及其参数。CAFE+ 的 MSE 与 FFT Loss 对照只允许损失和专属参数变化。公共校验仍拒绝未注册损失和 formal。
 
 运行前（含 dry-run、跳过及重试）按 job_id 比对历史的 runner、config_path、git_commit、data_id、data_sha256 和 pair_group。相同 ID 的数据校验值发生变化即拒绝。合成数据沿用空散列。已完成记录的实测 initial_state_sha256 必须有效并符合当次 expected_initial_sha256 以及当前清单中所有适用的非空预期。不一致时停止并核查原始 job.json 和数据。失败尝试的错误预期不会阻止纠正后显式重试。
 
