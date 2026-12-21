@@ -11,7 +11,8 @@ import yaml
 
 from losses import validate_loss
 from metrics import BASE_METRICS
-from models import MODEL_REGISTRY, MODEL_PARAM_FIELDS
+from models import validate_model_params
+
 
 def _keys(section: dict, name: str, fields: str, *, optional: tuple[str, ...] = ()) -> None:
     expected = set(fields.split())
@@ -45,13 +46,7 @@ def validate_config(cfg: dict) -> None:
     exp, model, data, train = (cfg[k] for k in ("experiment", "model", "data", "training"))
     _keys(exp, "experiment", "kind experiment_name seed task_type")
     _keys(model, "model", "name input_dim output_dim params")
-    if not isinstance(model["name"], str) or model["name"] not in MODEL_REGISTRY:
-        raise ValueError(f"Unregistered model: {model['name']!r}")
-    params = model["params"]
-    fields = " ".join(MODEL_PARAM_FIELDS[model["name"]])
-    _keys(params, "model.params", fields)
-    for key, value in params.items():
-        _positive(value, key, integer=key != "rff_scale")
+    validate_model_params(model["name"], model["params"])
     _keys(cfg["loss"], "loss", "name params")
     validate_loss(**cfg["loss"])
     evaluation = cfg["evaluation"]

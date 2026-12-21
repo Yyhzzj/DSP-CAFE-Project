@@ -7,7 +7,7 @@ from models import build_model
 model = build_model(name, config, input_dim, output_dim)   # config 就是 yaml 的 model.params
 ```
 
-`build_model` 会校验三件事：模型名已注册、`config` 不含 `input_dim/output_dim` 覆盖、键集与 [param_fields.py](param_fields.py) 的 `MODEL_PARAM_FIELDS[name]` **完全一致**（多一个少一个都报 `ValueError`）。多出的键不会被默认值悄悄吸收，否则对照组之间会悄悄换了结构。
+公共工厂和 YAML 共用 `validate_model_params`。模型名须已注册，`config` 的键必须与 [param_fields.py](param_fields.py) 的 `MODEL_PARAM_FIELDS[name]` 完全一致，维度单独传入。详见[参数范围及计数规则](../docs/interface_spec.md#模型模块)。
 
 加一个模型 = 加类 + 加注册 + 加一行键集，三处必须同步。
 
@@ -37,9 +37,9 @@ model = build_model(name, config, input_dim, output_dim)   # config 就是 yaml 
 
 语义约定：
 
-- `hidden_layers` 只数**隐藏层到隐藏层**的层数，实际 `nn.Linear` 数 = `hidden_layers + 1`（`0` 表示无隐藏层，直接 `in→out`）。
-- `hidden_features=0` 表示"自动取编码后宽度 `encoded_dim`"，与上游 `CAFE_Net` 一致；但 `training_config._positive(..., integer=True)` 拒绝 0，**正式 yaml 必须显式写宽度**。
-- `rff_scale` 是唯一允许小数的参数。它决定频率矩阵 `B ~ N(0, scale²)`，一维不能照抄图像的 30：`x ∈ [-1,1]` 对应物理时长 `T = n/fs`，有效频率约为 `scale/T`，要覆盖到 `f_max` 需 `scale ≈ f_max·T`。
+- `hidden_layers` 是非负整数。MLP 有这么多个隐藏块和一个输出头，0 时直接线性读出。编码模型按此值构造主干块，0 时仍保留编码、投影或乘积块、输出头。`tiny_mlp` 不接收层数。
+- 四个编码模型和 `official_cafe` 支持 `hidden_features=0` 自动选编码宽度。`mlp` 和 `tiny_mlp` 必须显式指定正整数宽度。
+- `rff_scale` 是正有限数，决定频率矩阵的分布 `B ~ N(0, scale²)`。一维模型的输入是归一化坐标，物理频率分析应使用实际采样率。验收表中的数值仅供 smoke 使用。
 - 切比雪夫默认**不 clamp**（与上游一致，超出 `[-1,1]` 会外推且 `T_n` 增长很快）；`ChebyshevEncoder(..., clamp=True)` 可开，但不进配置。
 
 ## 中间特征接口
@@ -55,9 +55,9 @@ prediction, features = model.forward_with_features(coords, ["encoder_rff", "enco
 |---|---|---|
 | `encoder_rff` | `[N, 2M]` 傅里叶特征 | 四个编码模型 |
 | `encoder_cheb` | `[N, J·D]` 切比雪夫特征 | `rff_chebyshev`、`cafe_plus` |
-| `encoded` | 两个编码器 `cat` 后的结果，即乘积块/投影的输入 | 四个编码模型 |
+| `encoded` | 投影或乘积的输入，有切比雪夫时拼接两路编码，否则仅使用 RFF | 四个编码模型 |
 | `mult_block` | 乘积块输出 `[N, hidden]` | `cafe`、`cafe_plus` |
-| `backbone` | backbone 输出 `[N, hidden]`，`out_linear` 之前 | 全部（`mlp` 只有这一项） |
+| `backbone` | backbone 输出 `[N, hidden]（零层 MLP 为 [N, input_dim]）`，`out_linear` 之前 | 全部（`mlp` 只有这一项） |
 
 - 特征与 `model(coords)` 来自**同一次前向**，数值逐位相同（`_run` 只跑一遍）。
 - 默认 `detach=True`（给频谱分析用，不占显存图）；要反传传 `detach=False`。
@@ -76,6 +76,6 @@ prediction, features = model.forward_with_features(coords, ["encoder_rff", "enco
 
 ## 配置接入
 
-`training_config.validate_config` 原先写死 `fields = "hidden_features"` 并只给 `official_cafe` 加分支，新增模型全部过不了校验。本次改为读 `MODEL_PARAM_FIELDS`（3 行，`tiny_mlp` 与 `official_cafe` 行为不变），属跨目录改动，已在 [B 实验目录的说明](../experiments/B_model_tests/README.md)登记，需与蔡雨含确认后合并。
+通过[配置示例](../configs/README.md)替换模型段，按[公共集成验收](../experiments/A_integration/README.md)检查参数预算、梯度、频域日志与重载。
 
 > （注：部分内容由豆包 AI 生成）

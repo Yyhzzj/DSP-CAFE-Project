@@ -1,6 +1,6 @@
 # 公共接口设计
 
-数据模块、[公共训练循环及基础评价](training_smoke.md)已完成小规模验证。已有最小注册入口，支持可选频域评价。五种正式模型与 FFT Loss 仍待实现，正式频段参数待全组评审。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
+数据模块、[公共训练循环及基础评价](training_smoke.md)已完成小规模验证。五种基线已接入可选频域评价。FFT Loss 尚未接入，正式模型预算和频段参数待全组评审。上游行为和本组扩展的区别见[源码核验](official_implementation_analysis.md)。训练入口中每个样本是一张图或一段信号，模型边界不带批次维。
 
 | 任务 | coords | prediction 与 target | 必须随样本保留 |
 |---|---|---|---|
@@ -30,10 +30,26 @@
 
 ## 模型模块
 
-`build_model(name, config, input_dim, output_dim)` 位于 [models/__init__.py](../models/__init__.py)，只注册 `tiny_mlp` 和 `official_cafe`。后者为上游 CAFE_Net 适配层（CAFE+ 结构），不代表正式基线已验收。正式注册名建议 `mlp`、`rff`、`rff_chebyshev`、`cafe`、`cafe_plus`，待评审。config 为 model.params 模型参数字典，维度由显式参数决定，一维 (1,1)，二维 (2,3)。未知名称、冲突维度和未支持参数应明确报错。初始化在固定随机种子之后，框架负责将模型和数据移到相同设备，默认 float32。
+`build_model(name, config, input_dim, output_dim)` 位于 [models/__init__.py](../models/__init__.py)。已注册 `mlp`、`rff`、`rff_chebyshev`、`cafe`、`cafe_plus`，保留 `tiny_mlp` 和官方适配器 `official_cafe`。在固定种子后用 `model.params` 构造，维度单独传入，一维为 (1,1)，二维为 (2,3)。模型和数据使用同一设备、float32。
+
+公共工厂和 `training_config.validate_config` 共享 `validate_model_params`，键必须与[字段表](../models/param_fields.py)完全相同。拒绝布尔值、非有限值、维度覆盖、缺键及额外字段。除正有限数 `rff_scale` 外，参数均为整数。映射大小 M、切比雪夫阶数 J、分支数必须大于 0。
+
+| 模型 | hidden_features | hidden_layers |
+|---|---|---|
+| tiny_mlp | 正整数 | 无此键 |
+| mlp | 正整数 | 非负，0 时直接线性读出坐标 |
+| rff、cafe | 非负，0 取 2M | 非负，0 保留投影或乘积块和输出头 |
+| rff_chebyshev、cafe_plus、official_cafe | 非负，0 取 2M + J×input_dim | 同上 |
 
 - `prediction = model(coords)` 保留点数、顺序和设备。上游 CAFE_Net 在适配层输入处增加 batch=1，输出处仅 squeeze(0)，保留单点或单通道维。设置 in_features 和 out_features，不直接沿用默认值处理一维。
-- 可选 `prediction, features = model.forward_with_features(coords, layers)`。layers 是层名序列，features 为同次前向的字典，值 [N,F]、同设备，默认 detach 供分析。建议键 encoder_rff、encoder_cheb、mult_block、backbone，按实际结构提供，不支持的层报 KeyError。若使用钩子，调用结束或异常时都要解除。该方法不改变基础 forward 的返回类型。
+- 五种基线均支持 `names = model.feature_names()` 和 `prediction, features = model.forward_with_features(coords, names, detach=True)`。可指定子集，未知层报 KeyError。特征为同次前向的 [N,F] 同设备字典，默认脱离梯度图。传入 `detach=False` 保留已有梯度连接。两个旧测试模型只要求普通前向。
+- 五种基线均提供 backbone。四种编码模型另有 encoder_rff、encoded。含切比雪夫的模型另有 encoder_cheb，采用乘法的模型另有 mult_block。详见[模型说明](../models/README.md)。
+
+### 参数量与冻结矩阵
+
+`summary.json` 和 `environment.json` 的 `total_parameters` 对全部 `model.parameters()` 累加 numel，`trainable_parameters` 仅累加 requires_grad=True 的参数。[预算表](../experiments/B_model_tests/param_table.csv)按后者比较。MLP 使用 4 个隐藏层，其他模型主干使用 1 层，预算接近，深度不同。正式对照须披露该差异。
+
+本地四种编码模型的 `encoder_rff.B` 是持久缓冲区，不进优化器和两种参数计数。官方模型用冻结 Parameter，计入总量，排除在可训练量之外。两者均在 state_dict 中保存 B，官方适配器增加 `network.` 前缀。[验收记录](../experiments/A_integration/model_integration.csv)单列 `frozen_B` 元素数 M×input_dim，MLP 为 0。M=88 时官方一维总量 170863、可训练 170775，二维总量 224615、可训练 224439。
 
 ## 损失模块
 

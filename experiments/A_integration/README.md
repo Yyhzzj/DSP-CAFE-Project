@@ -1,4 +1,25 @@
-# A · 数据与官方接口核验
+# A · 公共框架集成验收
+
+## 五模型及二维图像
+
+本轮基线为 PR #5 合并后的 `ccfbf6e`，官方 CAFE 固定在 `e4bfb3309f81f7400a6dc18f8e38d464867c9fba`。在仓库根目录使用 cafe_dsp（Python 3.11.18、torch 2.6.0+cu124、RTX 4060 Laptop GPU）运行。
+
+```sh
+python -B -m unittest discover -s tests -v
+python -B experiments/B_model_tests/verify_parity.py
+python -B experiments/A_integration/verify_models.py
+python -B experiments/C_image_fitting/verify_rectangular_and_range.py
+python -B experiments/C_image_fitting/verify_best_reconstruction_and_paired.py
+```
+
+全量单元测试 113 项通过，0 跳过。后四条是独立验证。原始同权重对照 6 种结构 × 3 个种子均通过。[二维复测](../C_image_fitting/README.md)另含 5×7 YAML 的 CPU、CUDA 验证。
+
+[五模型脚本](verify_models.py)只读[参数表](../B_model_tests/param_table.csv)，核对每行模型的可训练参数量、官方自动宽度基准及三位小数比值。MLP 以 4 层匹配预算，其余主干为 1 层。该差异须随对照结果披露。训练沿用 `configs/smoke_frequency_{signal,image}.yaml` 的 128 点 1 Hz 正弦、8×12 合成 RGB、种子 42、Adam 和余弦调度。临时目录自动清理。无 CUDA 时跳过 GPU 并报告。仅在有意刷新[独立验收表](model_integration.csv)时给脚本加 `--record`，要求两种设备均通过。B 的 runs.csv 保留原样。
+
+- 公共 prepare 和 fit 共 20 组通过，每组 5 次更新。检查中间特征、有限梯度、参数变化、配置、参数量、0/2/4/5 步日志、频段贡献和汇总。最高 Parseval 绝对误差约 1.78×10⁻¹⁵。
+- best 和 last 共 40 份 checkpoint 加载到新实例并复算评价。末步预测与保存前逐元素一致。16 组带 RFF 的模型确认 B 不在优化器中，训练后不变，重载前清零再验证恢复。计数详见[公共接口](../../docs/interface_spec.md#参数量与冻结矩阵)。
+- CSV 的 max_update 为训练前后参数最大绝对变化。仅 cafe_plus 行填写官方总量及三个误差字段。另取同设备同输入的全新模型，严格载入官方权重，以 MSE 反传并独立执行一次 Adam（学习率 0.001，无裁剪）。一维、二维在 CPU 和 CUDA 上各自比较，前向、可训练参数梯度、更新后参数的最大绝对差均为 0。未要求 CPU 与 CUDA 间逐位相等。
+- 一维 MLP 在两种设备的最佳步均为 0，末步与最佳步分别保留。短程 smoke 结果只用于接口验证，正式模型预算、超参数和排名待评审。
 
 ## 第三阶段 · 公共数据模块
 
