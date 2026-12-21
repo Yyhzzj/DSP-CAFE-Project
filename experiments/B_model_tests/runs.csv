@@ -1,0 +1,11 @@
+task,dimension,model,hidden_features,hidden_layers,params,trainable_parameters,step,mse,psnr,loss,seconds
+image,2D,mlp,272,4,"{""hidden_features"": 272, ""hidden_layers"": 4}",224403,5,0.056178,12.5043,0.224714,0.027
+image,2D,rff,392,1,"{""hidden_features"": 392, ""hidden_layers"": 1, ""rff_mapping_size"": 88, ""rff_scale"": 30.0}",224619,5,0.048463,13.1459,0.19385,0.022
+image,2D,rff_chebyshev,368,1,"{""cheb_order"": 30, ""hidden_features"": 368, ""hidden_layers"": 1, ""rff_mapping_size"": 88, ""rff_scale"": 30.0}",224115,5,0.039622,14.0207,0.158486,0.027
+image,2D,cafe,276,1,"{""hidden_features"": 276, ""hidden_layers"": 1, ""num_branches"": 3, ""rff_mapping_size"": 88, ""rff_scale"": 30.0}",223839,5,0.068075,11.6701,0.2723,0.023
+image,2D,cafe_plus,236,1,"{""cheb_order"": 30, ""hidden_features"": 236, ""hidden_layers"": 1, ""num_branches"": 3, ""rff_mapping_size"": 88, ""rff_scale"": 30.0}",224439,5,0.065124,11.8626,0.260498,0.029
+signal,1D,mlp,238,4,"{""hidden_features"": 238, ""hidden_layers"": 4}",171361,5,1.568742,,1.568742,0.027
+signal,1D,rff,334,1,"{""hidden_features"": 334, ""hidden_layers"": 1, ""rff_mapping_size"": 88, ""rff_scale"": 30.0}",171343,5,0.121765,,0.121765,0.023
+signal,1D,rff_chebyshev,322,1,"{""cheb_order"": 30, ""hidden_features"": 322, ""hidden_layers"": 1, ""rff_mapping_size"": 88, ""rff_scale"": 30.0}",170983,5,0.702696,,0.702696,0.024
+signal,1D,cafe,226,1,"{""hidden_features"": 226, ""hidden_layers"": 1, ""num_branches"": 3, ""rff_mapping_size"": 88, ""rff_scale"": 30.0}",171535,5,0.017384,,0.017384,0.023
+signal,1D,cafe_plus,206,1,"{""cheb_order"": 30, ""hidden_features"": 206, ""hidden_layers"": 1, ""num_branches"": 3, ""rff_mapping_size"": 88, ""rff_scale"": 30.0}",170775,5,0.017537,,0.017537,0.027

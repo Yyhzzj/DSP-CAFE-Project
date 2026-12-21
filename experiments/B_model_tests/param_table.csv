@@ -1,0 +1,13 @@
+dimension,model,hidden_layers,hidden_features,rff_mapping_size,rff_scale,cheb_order,num_branches,trainable_parameters,anchor_parameters,ratio
+2D,cafe_plus (upstream CAFE_Net),1,auto,88,30.0,30,3,224439,224439,1.0
+2D,mlp,4,272,-,-,-,-,224403,224439,1.0
+2D,rff,1,392,88,30.0,-,-,224619,224439,1.001
+2D,rff_chebyshev,1,368,88,30.0,30,-,224115,224439,0.999
+2D,cafe,1,276,88,30.0,-,3,223839,224439,0.997
+2D,cafe_plus,1,236,88,30.0,30,3,224439,224439,1.0
+1D,cafe_plus (upstream CAFE_Net),1,auto,88,30.0,30,3,170775,170775,1.0
+1D,mlp,4,238,-,-,-,-,171361,170775,1.003
+1D,rff,1,334,88,30.0,-,-,171343,170775,1.003
+1D,rff_chebyshev,1,322,88,30.0,30,-,170983,170775,1.001
+1D,cafe,1,226,88,30.0,-,3,171535,170775,1.004
+1D,cafe_plus,1,206,88,30.0,30,3,170775,170775,1.0
