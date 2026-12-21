@@ -1,5 +1,7 @@
 # 双机 GPU 实验协作
 
+**双机交接验收请直接使用[专用操作清单](dual_gpu_handoff.md)。** 当前清单同时保留六项 FFT 配对示例，省略 `--job-id` 会选择该运行者的全部可运行任务。交接只运行 `handoff_cai_v1` 和 `handoff_he_v1`，各自在对应的真实电脑上执行。
+
 当前只接受 `kind: smoke`。正式入口继续关闭，等待全组确认实验协议、数据和参数。下述命令在仓库根目录、已激活的 cafe_dsp 环境执行。公共脚本不安装依赖、不切换分支、不提交 Git、不访问 Google Drive。
 
 ## 1. 负责人准备数据和配置
@@ -36,7 +38,7 @@ python -B scripts/check_data.py --data-id synthetic_rgb
 | pair_group | 独立任务留空。配对任务填写相同标识 |
 | priority、status | 从 1 开始，越小越优先，同级按 CSV 行序。新任务填 pending。运行状态为 running、completed、failed。旧分配被新 ID 替代后标为 superseded，保留原版本与记录，不再调度或重试 |
 | initial_state_sha256 | 可选，预期初始状态散列。留空时仍计算并记录实测值 |
-| run_id、result_path、result_url | 分配时留空。归档时分别记录实际运行 ID、相对目录和有访问限制的 HTTPS 分享链接 |
+| run_id、result_path、result_url | 公开交接任务中留空。运行信息保留在本机，受限链接只在小组聊天群私下交换 |
 | elapsed_seconds、error_message | 分配时留空。本地按每次尝试记录耗时与错误 |
 
 本轮 [CAFE+ 配对示例](../configs/experiments/fft/)仅用于 smoke。he 的一维组为 `smoke_fft_1d_v1`，cai 的矩形图像组为 `smoke_fft_2d_v1`。每组使用同一份初始模型散列，按 mse、uniform（fft）、weighted（fft_weighted）顺序执行。三份 YAML 只改变 loss。边界、权重、mix、步数及种子均为测试值。每组固定一种设备，跨设备复验需另建任务 ID 和组 ID。历史示例（含 v2）保留旧版本和 ID，标记 superseded。更换数据散列、配置或固定版本时使用新 ID。
@@ -74,7 +76,7 @@ python -B scripts/run_gpu_jobs.py --runner he --device cuda --job-id smoke_fft_1
 - 产物位于 `results/gpu_jobs/<runner>/<job_id>/<尝试ID>/`。job.json 是本次状态，request.json 是子进程输入，receipt.json 记录初始状态与 Trainer 实际返回的 run_id，worker.log 用于排错。训练文件在其下的 `smoke/<run_id>/`。训练前失败可没有 run_id。正常使用终端打印的 result_path，禁止按最近修改时间选择。
 - 默认保留原配置的两份 checkpoint，二维另存最佳重建与残差。无逐步权重、批量中间特征或网盘上传。预留足够磁盘空间。Windows 建议短仓库路径和短 ID。
 - 每个 runner 在本机有独占锁。硬断电后先确认父进程、子进程都已退出，核对 job.json、receipt.json、日志和 summary。人工备份并核实后才能清理对应遗留锁。未能确认完成的 running 尝试保留原状，以新任务 ID 补跑并注明旧 ID。不要删除旧记录来绕过跳过逻辑。
-- 本地状态不会自动同步。更换电脑前先与原运行者交接并保留完整尝试目录。同一 runner 不应同时在两台机器启动。协调人定期核对共享汇总，必要时由一人通过 PR 更新归档状态及链接。
+- 本地状态不会自动同步。更换电脑前先与原运行者交接并保留完整尝试目录。同一 runner 不应同时在两台机器启动。协调人定期核对共享汇总，必要时通过 PR 更新脱敏的任务状态。
 
 ## 5. 配对检查与 MSE 基线复用
 
@@ -84,7 +86,7 @@ python -B scripts/run_gpu_jobs.py --runner he --device cuda --job-id smoke_fft_1
 
 初始状态按 state_dict 的键排序，对名称、dtype、形状和连续 CPU 字节计算 SHA256，包含冻结 RFF 矩阵和持久 buffer。第一项成功后，本机同组后续任务必须匹配其初始状态。也可从已核验的基线 job.json 复制 initial_state_sha256 作为预期值。哈希不一致时在 fit 前停止，核对版本、设备、种子及初始化，不通过删除预期值规避真实差异。
 
-重复任务 ID 会拒绝。不同 ID 的重复配置会提示，仍按分配执行。看到可复用提示后先在 dry-run 阶段核对成功的 MSE 结果、实际 GPU 和软件版本、pair_key、初始哈希、数据版本和评价步数。确认后由负责人引用原 job_id、run_id、链接及校验值，在 PR 中调整未执行计划。需要独立重复时保留不同 ID。任何候选提示都不自动代表公平可比。
+重复任务 ID 会拒绝。不同 ID 的重复配置会提示，仍按分配执行。看到可复用提示后先在 dry-run 阶段核对成功的 MSE 结果、实际 GPU 和软件版本、pair_key、初始哈希、数据版本和评价步数。确认后由负责人在小组聊天群私下核对原 run_id、链接及校验值，在 PR 中仅引用原 job_id 调整未执行计划。需要独立重复时保留不同 ID。任何候选提示都不自动代表公平可比。
 
 ## 6. 汇总与手动共享
 
@@ -96,7 +98,7 @@ python -B scripts/collect_results.py --root results/received/cai --root results/
 
 1. 第一条默认从本地 results/gpu_jobs 收集，生成独立时间戳 CSV。每次尝试一行。completed 才填写性能，失败保留错误，未定义指标保留空白。elapsed_seconds 为整次尝试，elapsed_time 为 Trainer 累计训练与评价时间。正式比较前先筛选 status，再按任务检查是否为有效独立样本。旧的独立训练结果可指定 `--root results/smoke`，缺少的 job_id 不补造。保留原 CSV 列顺序，末尾追加 30 列。best_ 和 final_ 各含完整的 [18 项频域指标](../metrics/README.md)。按实际步号对照 metrics.csv 与 summary.json，旧记录缺失的字段及未定义值留空，真实数值 0 保留。
 2. 将 RESULT_PATH 换成已完成任务打印的准确目录。打包在 results/packages 创建 `<job_id>__<run_id>.zip`，标准输出给出 SHA256。同名拒绝覆盖。包内含 job.json、config.yaml、metrics.csv、summary.json、environment.json 及配置启用的 best_model.pth、last_model.pth、reconstruction.png、residual.png。检查文件是否含私人路径和敏感信息。日志和输入数据不随包共享。
-3. **唯一云端位置为[小组共享空间](https://drive.google.com/drive/folders/1ackLruyNRXrWDXoaGDUi7Hi2IgFVN_Q2)**。按下表手动上传 ZIP 至对应的既有目录，无需 runner/job_id 子目录。上传前检查 job_id、run_id 与 ZIP 的 SHA256，重复内容直接引用，同名不同内容暂停核实。不要上传本地根目录或已打包的解压副本。CAFE+ MSE 同条件基线只保留一份，其他实验通过原 job_id、run_id、pair_group 引用。
+3. **唯一云端位置为小组共享空间 `DSP-CAFE-Shared`**，受限链接从小组聊天群获取。按下表手动上传 ZIP 至对应的既有目录，无需 runner/job_id 子目录。上传前检查 job_id、run_id 与 ZIP 的 SHA256，重复内容直接引用，同名不同内容暂停核实。不要上传本地根目录或已打包的解压副本。CAFE+ MSE 同条件基线只保留一份，其他实验通过原 job_id、run_id、pair_group 引用。
 
    | 用途 | 云端归属 |
    |---|---|
@@ -106,8 +108,10 @@ python -B scripts/collect_results.py --root results/received/cai --root results/
    | 正式实验 | 正式入口获批后按主题进入对应 formal，目前不使用 |
    | 历史归档 | 06_Archive，先由负责人确认 |
 
-   **GitHub 是任务、代码、配置与版本的唯一来源。** 在对应 GitHub 任务记录或 PR 登记 run_id、校验值与受限链接，轻量汇总经审查后提交。云端不维护第二份任务清单。运行状态保留在本机。上传和下载均为手动操作，不修改权限。若使用本机暂存目录，可给 pack_result.py 追加 `--output-dir "本机暂存根目录/05_Integration/gpu_workflow"`。只替换为个人本机路径，不写入团队配置。
+   **GitHub 是任务、代码、配置与版本的唯一来源。** 仓库公开，run_id、包校验值、受限链接及交接记录仅在小组聊天群私下交换。公开材料须先脱敏。云端不维护第二份任务清单。运行状态保留在本机。上传和下载均为手动操作，不修改权限。若使用本机暂存目录，可给 pack_result.py 追加 `--output-dir "本机暂存根目录/05_Integration/gpu_workflow"`。只替换为个人本机路径，不写入团队配置。
 
 4. 接收者下载到 results/received，在 PowerShell 用 `Get-FileHash -Algorithm SHA256 文件名.zip` 或 Linux 用 `sha256sum 文件名.zip` 对照登记值。仅解压可信且匹配的包，每份单独解压到 `results/received/<runner>/<job_id>__<run_id>/`，保留 job.json 和 smoke 的相对位置。由协调人执行第三条命令。多个 root 必须互不重叠，重复 run_id、汇总与日志不一致或输出文件已存在均应先排查。两人只交换产物，不互相修改本机队列状态。
 
 验收记录见 [A 组 GPU 协作复测](../experiments/A_integration/README.md)。
+
+Windows 路径过长时，双机清单会将本地外层接收目录缩短为 `<job_id>__<run_id 的末段>`。ZIP 文件名和包内目录保留完整 run_id，遇到目标重名即停止。汇总仍以 job.json 中的完整标识为准。

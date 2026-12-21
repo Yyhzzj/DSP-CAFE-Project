@@ -11,3 +11,5 @@ smoke_fft_1d_weighted_v1,蔡雨含,he,configs/experiments/fft/signal_fft_weighte
 smoke_fft_2d_mse_v1,蔡雨含,cai,configs/experiments/fft/image_mse.yaml,synthetic_rgb,,faf253bf900594dd5a9029730c9ee2fc550e34c7,smoke_fft_2d_v1,1,pending,,,,,,782b9ca081156076cbbb3a659d8af5762efc9b94fd031e66940880fd63dcde8a
 smoke_fft_2d_uniform_v1,蔡雨含,cai,configs/experiments/fft/image_fft.yaml,synthetic_rgb,,faf253bf900594dd5a9029730c9ee2fc550e34c7,smoke_fft_2d_v1,2,pending,,,,,,782b9ca081156076cbbb3a659d8af5762efc9b94fd031e66940880fd63dcde8a
 smoke_fft_2d_weighted_v1,蔡雨含,cai,configs/experiments/fft/image_fft_weighted.yaml,synthetic_rgb,,faf253bf900594dd5a9029730c9ee2fc550e34c7,smoke_fft_2d_v1,3,pending,,,,,,782b9ca081156076cbbb3a659d8af5762efc9b94fd031e66940880fd63dcde8a
+handoff_cai_v1,蔡雨含,cai,configs/experiments/smoke_rect_5x7.yaml,rect_5x7_synthetic,,62be14e5887244dd7aa7aa4630268cde07c2d272,,1,pending,,,,,,1f6b4db3d2433616c4bded301519132ed0440e5b48b7fab011f019686887c675
+handoff_he_v1,何宣仪,he,configs/smoke_frequency_signal.yaml,sine_1hz,,62be14e5887244dd7aa7aa4630268cde07c2d272,,1,pending,,,,,,fcff022269c7c90b497a9309bed85f0538af274f34bef17c00b9094ab0a51b0b
