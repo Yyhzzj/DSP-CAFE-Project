@@ -46,10 +46,14 @@ def smoke_data(cfg: dict, device: torch.device) -> tuple[Tensor, Tensor]:
     return coords, target
 
 
-def prepare(cfg: dict) -> tuple[Trainer, Tensor, Tensor]:
+def prepare(cfg: dict, *, formal_job: str | None = None) -> tuple[Trainer, Tensor, Tensor]:
     """Set seeds before constructing either the data or the model."""
     cfg = deepcopy(cfg)
-    validate_config(cfg)
+    if formal_job is not None:
+        from scripts.formal_gate import validate_attempt
+        validate_attempt(cfg, formal_job)
+    else:
+        validate_config(cfg)
     device = resolve_device(cfg["device"]["device"])
     seed_everything(cfg["experiment"]["seed"])
     coords, target = smoke_data(cfg, device)
@@ -69,7 +73,9 @@ def prepare(cfg: dict) -> tuple[Trainer, Tensor, Tensor]:
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer, T_max=training["num_steps"], eta_min=0.0
         )
-    return Trainer(model, optimizer, criterion, cfg, scheduler), coords, target
+    trainer = Trainer(model, optimizer, criterion, cfg, scheduler)
+    trainer.formal_job = formal_job
+    return trainer, coords, target
 
 
 def main() -> None:

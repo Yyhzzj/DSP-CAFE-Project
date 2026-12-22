@@ -43,6 +43,8 @@ def describe(path):
     require(summary["run_id"] == path.name, "run_id differs from directory")
     info = {k: env.get(k) for k in "gpu python torch torchvision numpy pyyaml cuda_build".split()}
     info["kind"] = cfg["experiment"]["kind"]
+    if info["kind"] == "formal":
+        require(cfg["experiment"]["task_type"] == "signal", "Formal images not supported")
     for name in ("peak_allocated_bytes", "peak_reserved_bytes", "wall_time"):
         info[name] = summary.get(name)
     for key in ("device", "trainable_parameters", "total_parameters", "completed_steps", "elapsed_time"):
@@ -97,7 +99,7 @@ def collect(roots):
                 run_id = job["run_id"]
                 require(Path(run_id).name == run_id and run_id not in (".", ".."), "Invalid run_id")
                 kind = job.get("kind", "smoke")
-                require(kind in ("smoke", "pilot"), "Unexpected run kind")
+                require(kind in ("smoke", "pilot", "formal"), "Unexpected run kind")
                 path = file.parent / kind / run_id
                 row["result_path"] = display_path(path)
                 require(run_id not in seen, f"Duplicate run_id: {run_id}")
@@ -108,6 +110,7 @@ def collect(roots):
                 require(details.get("status", "completed") == "completed"
                         and details["data_id"] == job["data_id"]
                         and details["actual_commit"] == job["actual_commit"], "Inconsistent job result")
+                require(details["kind"] == kind, "Mismatch between directory and config kind")
                 row.update(details)
             yield row
 

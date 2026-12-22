@@ -22,10 +22,11 @@ def pack(run, output):
     metadata = attempt / "job.json"
     job = json.loads(metadata.read_text(encoding="utf-8"))
     identifier(job["job_id"])
-    require(run.name == job["run_id"] and run.parent.name in ("smoke", "pilot")
+    require(run.name == job["run_id"] and run.parent.name in ("smoke", "pilot", "formal")
             and run.parent.name == job.get("kind", "smoke")
             and job["status"] == "completed", "Expected a completed batch run")
     details = describe(run)
+    require(details["kind"] == run.parent.name, "Mismatch between directory and config kind")
     require(details.get("status", "completed") == "completed"
             and details["actual_commit"] == job["actual_commit"]
             and details["data_id"] == job["data_id"], "Inconsistent run")

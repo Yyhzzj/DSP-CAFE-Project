@@ -60,6 +60,7 @@ class Trainer:
     def __init__(self, model: nn.Module, optimizer: torch.optim.Optimizer,
                  criterion: nn.Module, config: dict,
                  scheduler: torch.optim.lr_scheduler.LRScheduler | None = None):
+        self.formal_job = None
         self.model = model
         self.optimizer = optimizer
         self.criterion = criterion
@@ -124,6 +125,7 @@ class Trainer:
             "gpu": torch.cuda.get_device_name(device) if device.type == "cuda" else None,
             "model_class": type(self.model).__name__, "criterion": type(self.criterion).__name__,
             **metadata,
+            **getattr(self, "_formal_environment", {}),
         })
         return path, {
             **metadata, "run_id": name, "experiment_name": self.exp["experiment_name"],
@@ -181,9 +183,12 @@ class Trainer:
 
     def fit(self, coords: Tensor, target: Tensor) -> list[dict]:
         """Log step zero and post-update metrics, including the final update."""
-        if self.exp["kind"] not in ("smoke", "pilot"):
+        if self.exp["kind"] == "formal" and self.formal_job:
+            from scripts.formal_gate import check_runtime
+            self._formal_environment = check_runtime(self, coords, target)
+        elif self.exp["kind"] not in ("smoke", "pilot"):
             raise ValueError("Formal training is disabled")
-        if coords.is_cuda and self.exp["kind"] == "pilot":
+        if coords.is_cuda and self.exp["kind"] in ("pilot", "formal"):
             torch.cuda.reset_peak_memory_stats(coords.device)
         path, summary = self._start_run(coords.device)
         steps = self.options["num_steps"]
@@ -246,7 +251,7 @@ class Trainer:
             )
             raise
         finally:
-            if self.exp["kind"] == "pilot":
+            if self.exp["kind"] in ("pilot", "formal"):
                 summary["peak_allocated_bytes"] = (
                     torch.cuda.max_memory_allocated(coords.device) if coords.is_cuda else None)
                 summary["peak_reserved_bytes"] = (
