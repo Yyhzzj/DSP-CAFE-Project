@@ -1,4 +1,4 @@
-"""Execute assigned smoke jobs, leaving the shared queue and Git untouched."""
+"""Execute assigned smoke or pilot jobs, leaving the shared queue and Git untouched."""
 
 import argparse
 import csv
@@ -218,7 +218,7 @@ def launch(path, state, cfg, expected):
         info = read_json(receipt)
         state["initial_state_sha256"] = info["initial_state_sha256"]
         if info.get("run_id"):
-            run = path / "smoke" / info["run_id"]
+            run = path / cfg["experiment"]["kind"] / info["run_id"]
             state.update(run_id=run.name, result_path=run.relative_to(ROOT).as_posix())
     if result.returncode:
         tail = log.read_text(encoding="utf-8", errors="replace").strip().splitlines()
@@ -252,7 +252,7 @@ def execute(job, jobs, records, args):
     try:
         entries = load_manifest(args.manifest)
         cfg, meta, expected = preflight(job, jobs, entries, args.device, records)
-        state.update(meta, expected_initial_sha256=expected)
+        state.update(meta, expected_initial_sha256=expected, kind=cfg["experiment"]["kind"])
         if args.dry_run:
             print("PLAN", job["priority"], job["job_id"], job["config_path"], args.device)
             return True

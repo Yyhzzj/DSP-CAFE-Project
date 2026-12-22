@@ -6,9 +6,12 @@ import hashlib
 import json
 import math
 import re
+import sys
 from pathlib import Path, PureWindowsPath
 
 ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
 DEFAULT = ROOT / "data/manifest.csv"
 FIELDS = "data_id path size_bytes sha256 source license generator parameters".split()
 
@@ -69,7 +72,10 @@ def load_manifest(path=DEFAULT):
             require(not row["size_bytes"] and not row["sha256"], f"{key}: synthetic file metadata")
             p = json.loads(row["parameters"])
             require(isinstance(p, dict), f"{key}: expected generator parameters")
-            if row["generator"] == "sine_1hz":
+            if row["generator"] == "make_1d_signal":
+                from signal_data import N_SAMPLES, SAMPLE_RATE_HZ, SIGNAL_SPECS
+                valid = (key in SIGNAL_SPECS and p == {"n": N_SAMPLES, "sample_rate_hz": SAMPLE_RATE_HZ})
+            elif row["generator"] == "sine_1hz":
                 fs = p.get("sample_rate_hz")
                 valid = (set(p) == {"n", "sample_rate_hz"} and type(p["n"]) is int and p["n"] > 0
                          and type(fs) in (int, float) and math.isfinite(fs) and fs > 0)
@@ -100,6 +106,11 @@ def validate_data(job, cfg, entries, root=ROOT):
     require(key in entries and key == data["data_id"], f"{key}: data_id mismatch")
     require(not key.startswith("e5_"), "Use the dedicated E5 replay entry")
     row = entries[key]
+    if key.startswith("p1_"):
+        require(cfg["experiment"]["kind"] == "pilot", "Pilot inputs require kind=pilot")
+        require(row["path"], "Expected a registered pilot image")
+    if key.startswith("signal_"):
+        require(row["generator"] == "make_1d_signal", "Wrong signal generator")
     require(job["data_sha256"] == row["sha256"], f"{key}: job SHA256 mismatch")
     if row["path"]:
         require(data.get("data_path") and relative(data["data_path"]) == relative(row["path"]),

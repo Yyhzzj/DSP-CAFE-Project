@@ -2,6 +2,8 @@
 
 ## 运行身份与配置
 
+[短程预实验](pilot_v1.md)使用独立 kind=pilot，与 smoke、formal 分开。其结果只供选择预算和调试，不能纳入正式统计。
+
 每次运行使用唯一 run_id（原 experiment_id），格式为 `UTC时间_kind_task_model_dataID_loss_s种子_实验名_随机后缀`。路径为 `output.root/<kind>/<run_id>/`，默认根目录 results。smoke 与未来 formal 分开，已存在目录拒绝覆盖。记录基线 ID 和唯一变化因素属于正式对照要求。
 
 - smoke 仅验证接口、数值和设备，记录输入、命令、退出状态及预期错误，不进入正式排名或均值。二维默认文件及误差图定义见[结果规范](../results/README.md)。无训练的源码核验可在 experiments/A_integration/ 随脚本保存日志，临时图片不入库。

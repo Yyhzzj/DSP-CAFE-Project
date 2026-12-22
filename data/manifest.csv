@@ -2,3 +2,6 @@ data_id,path,size_bytes,sha256,source,license,generator,parameters
 sine_1hz,,,,train.smoke_data,project smoke,sine_1hz,"{""n"":128,""sample_rate_hz"":128.0}"
 synthetic_rgb,,,,train.smoke_data,project smoke,coordinate_rgb,"{""grid_shape"":[8,12],""normalize"":true}"
 rect_5x7_synthetic,,,,train.smoke_data,project smoke,coordinate_rgb,"{""grid_shape"":[5,7],""normalize"":true}"
+p1_upstream04,third_party/CAFE/data/04.png,489856,0f8447d16f3ca8bf1e0d3b11d6b589c1d382e489b04c346ed40619a29599e313,JunboKe0619/CAFE e4bfb33 bundled example,local timing and pilot only; rights unconfirmed; no redistribution,,
+signal_low_3hz_v1,,,,signal_data.SIGNAL_SPECS v1 by He Xuanyi,group synthetic signal,make_1d_signal,"{""n"":1024,""sample_rate_hz"":1024.0}"
+signal_mix_3_15_40hz_v1,,,,signal_data.SIGNAL_SPECS v1 by He Xuanyi,group synthetic signal,make_1d_signal,"{""n"":1024,""sample_rate_hz"":1024.0}"

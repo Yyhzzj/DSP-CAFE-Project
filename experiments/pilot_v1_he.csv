@@ -1,0 +1,11 @@
+job_id,owner,runner,config_path,data_id,data_sha256,git_commit,pair_group,priority,status,run_id,result_path,result_url,elapsed_seconds,error_message,initial_state_sha256
+p1_low_mlp,何宣仪,he,configs/pilot_v1/low_mlp_mse.yaml,signal_low_3hz_v1,,80a7cd6983aadf3cb6c0f31d7229b63e24f3cc9e,,1,pending,,,,,,c1968ca86547b88455bdbbd7977b3eeadef15f5f73229ffb607538accfbeef1b
+p1_low_rff,何宣仪,he,configs/pilot_v1/low_rff_mse.yaml,signal_low_3hz_v1,,80a7cd6983aadf3cb6c0f31d7229b63e24f3cc9e,,2,pending,,,,,,d0cbaa56c68eff726e444db14e0f2e6e98a0ad8b8674747fb1b1bb033a0984aa
+p1_low_rfc,何宣仪,he,configs/pilot_v1/low_rff_chebyshev_mse.yaml,signal_low_3hz_v1,,80a7cd6983aadf3cb6c0f31d7229b63e24f3cc9e,,3,pending,,,,,,4e7ab3d04647ade879a1d7da3e888b072f13f66095aad818bb9336252dba3d5b
+p1_low_caf,何宣仪,he,configs/pilot_v1/low_cafe_mse.yaml,signal_low_3hz_v1,,80a7cd6983aadf3cb6c0f31d7229b63e24f3cc9e,,4,pending,,,,,,6d58fa8f34056a439351ad4d57d86b72ae63e4459e902bccfb3bf89304b5596f
+p1_low_cp,何宣仪,he,configs/pilot_v1/low_cafe_plus_mse.yaml,signal_low_3hz_v1,,80a7cd6983aadf3cb6c0f31d7229b63e24f3cc9e,,5,pending,,,,,,bbde6df7cf53ee9ec681e5ef35e88bd055aa2277fd16817a860c42cc51fd57f4
+p1_mix_mlp,何宣仪,he,configs/pilot_v1/mix_mlp_mse.yaml,signal_mix_3_15_40hz_v1,,80a7cd6983aadf3cb6c0f31d7229b63e24f3cc9e,,8,pending,,,,,,c1968ca86547b88455bdbbd7977b3eeadef15f5f73229ffb607538accfbeef1b
+p1_mix_rff,何宣仪,he,configs/pilot_v1/mix_rff_mse.yaml,signal_mix_3_15_40hz_v1,,80a7cd6983aadf3cb6c0f31d7229b63e24f3cc9e,,9,pending,,,,,,d0cbaa56c68eff726e444db14e0f2e6e98a0ad8b8674747fb1b1bb033a0984aa
+p1_mix_rfc,何宣仪,he,configs/pilot_v1/mix_rff_chebyshev_mse.yaml,signal_mix_3_15_40hz_v1,,80a7cd6983aadf3cb6c0f31d7229b63e24f3cc9e,,10,pending,,,,,,4e7ab3d04647ade879a1d7da3e888b072f13f66095aad818bb9336252dba3d5b
+p1_mix_caf,何宣仪,he,configs/pilot_v1/mix_cafe_mse.yaml,signal_mix_3_15_40hz_v1,,80a7cd6983aadf3cb6c0f31d7229b63e24f3cc9e,,11,pending,,,,,,6d58fa8f34056a439351ad4d57d86b72ae63e4459e902bccfb3bf89304b5596f
+p1_mix_cp,何宣仪,he,configs/pilot_v1/mix_cafe_plus_mse.yaml,signal_mix_3_15_40hz_v1,,80a7cd6983aadf3cb6c0f31d7229b63e24f3cc9e,,12,pending,,,,,,bbde6df7cf53ee9ec681e5ef35e88bd055aa2277fd16817a860c42cc51fd57f4
