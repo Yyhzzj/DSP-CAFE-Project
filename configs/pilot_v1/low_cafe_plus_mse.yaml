@@ -1,11 +1,11 @@
-# PLAN ONLY. Waiting for the signal generator. No queue entry.
+# Pilot only. Versioned target supplied by signal_data.make_1d_signal.
 experiment: {kind: pilot, experiment_name: p1_low, seed: 42, task_type: signal}
 model:
   name: cafe_plus
   input_dim: 1
   output_dim: 1
   params: {rff_mapping_size: 88, rff_scale: 30.0, cheb_order: 30, num_branches: 3, hidden_features: 206, hidden_layers: 1}
-data: {data_id: p1_low, n: 1024, sample_rate_hz: 1024.0}
+data: {data_id: signal_low_3hz_v1, n: 1024, sample_rate_hz: 1024.0}
 training: {num_steps: 500, learning_rate: 0.001, optimizer: adam, weight_decay: 0.0, scheduler: null, grad_clip: null, log_interval: 100}
 loss:
   name: mse

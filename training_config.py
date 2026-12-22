@@ -13,6 +13,7 @@ from losses import validate_loss
 from metrics import BASE_METRICS
 from models import validate_model_params
 from pilot_data import validate_pilot
+from signal_data import SIGNAL_SPECS
 
 
 def _keys(section: dict, name: str, fields: str, *, optional: tuple[str, ...] = ()) -> None:
@@ -118,7 +119,7 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("device must be cpu, cuda or auto")
     if exp["kind"] == "pilot":
         validate_pilot(cfg)
-    elif data["data_id"].startswith("p1_"):
+    elif data["data_id"].startswith("p1_") or data["data_id"] in SIGNAL_SPECS:
         raise ValueError("Pilot inputs require kind=pilot")
 
 

@@ -9,6 +9,7 @@ from torch import Tensor
 from datasets import flatten_image, load_image, make_1d_coordinates, make_2d_grid
 from losses import build_loss
 from models import build_model
+from signal_data import SIGNAL_SPECS, make_1d_signal
 from trainer import Trainer
 from training_config import load_config, resolve_device, seed_everything, validate_config
 
@@ -24,8 +25,10 @@ def smoke_data(cfg: dict, device: torch.device) -> tuple[Tensor, Tensor]:
         )
 
     if cfg["experiment"]["task_type"] == "signal":
-        if cfg["experiment"]["kind"] == "pilot":
-            raise ValueError("1D pilot pending the owner's signal module; no smoke fallback")
+        if data_id in SIGNAL_SPECS:
+            return make_1d_signal(**data, device=device)
+        if cfg["experiment"]["kind"] == "pilot" or data_id.startswith("signal_"):
+            raise ValueError("Unregistered signal; no smoke fallback")
         coords, time_s = make_1d_coordinates(data["n"], data["sample_rate_hz"], device=device)
         return coords, torch.sin(2 * torch.pi * time_s).float()
 

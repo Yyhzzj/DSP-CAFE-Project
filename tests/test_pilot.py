@@ -7,6 +7,9 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
+import torch
+
+from signal_data import make_1d_signal
 from train import prepare
 from scripts import run_gpu_jobs as gpu
 from scripts.check_data import ROOT, load_manifest, validate_data
@@ -19,7 +22,7 @@ CONFIGS = ROOT / "configs/pilot_v1"
 
 
 class PilotTests(unittest.TestCase):
-    def test_signal_plans_cannot_use_smoke_fallback(self):
+    def test_signal_plans_match_owner_module(self):
         for group in ("low", "mix"):
             paths = list(CONFIGS.glob(f"{group}_*.yaml"))
             self.assertEqual(len(paths), 5)
@@ -28,8 +31,11 @@ class PilotTests(unittest.TestCase):
                 self.assertIsNone(cfg["training"]["scheduler"])
                 self.assertEqual(cfg["loss"]["name"], "mse")
                 cfg["device"]["device"] = "cpu"
-                with self.assertRaisesRegex(ValueError, "pending"):
-                    prepare(cfg)
+                _, x, y = prepare(cfg)
+                x_ref, y_ref = make_1d_signal(**cfg["data"])
+                self.assertTrue(torch.equal(x, x_ref) and torch.equal(y, y_ref))
+                key = cfg["data"]["data_id"]
+                validate_data(dict(data_id=key, data_sha256=""), cfg, load_manifest())
 
     def test_closed_scope(self):
         base = load_config(CONFIGS / "mix_cafe_plus_mse.yaml")
