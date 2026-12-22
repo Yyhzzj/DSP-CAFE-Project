@@ -1,0 +1,48 @@
+# REVIEW ONLY. Formal execution disabled.
+experiment:
+  kind: formal
+  experiment_name: f1v1
+  seed: 44
+  task_type: signal
+model:
+  name: cafe_plus
+  input_dim: 1
+  output_dim: 1
+  params:
+    rff_mapping_size: 88
+    rff_scale: 30.0
+    cheb_order: 30
+    num_branches: 3
+    hidden_features: 206
+    hidden_layers: 1
+data:
+  data_id: signal_mix_3_15_40hz_v1
+  n: 1024
+  sample_rate_hz: 1024.0
+training:
+  num_steps: 6000
+  learning_rate: 0.001
+  optimizer: adam
+  weight_decay: 0.0
+  scheduler: null
+  grad_clip: null
+  log_interval: 100
+loss:
+  name: mse
+  params: {}
+evaluation:
+  metrics:
+  - mse
+  - psnr
+  reference_peak: null
+  frequency:
+    boundaries:
+    - 10.0
+    - 25.0
+    relative_energy_tol: 1.0e-12
+output:
+  root: results
+  save_checkpoint: true
+  save_images: false
+device:
+  device: cuda

@@ -136,7 +136,7 @@ Checkpoint 重放支持 CPU 和 CUDA。
 如目录不同，应替换成对应的真实 result_path。
 
 ```powershell
-$run = "results/gpu_jobs/he/p1_mix_cp/777cf55b28c1/pilot/20261222-044536Z_pilot_signal_cafe_plus_signal_mix_3_15_40hz_v1_mse_s42_p1_mix_aaf10f6b"
+$run = Read-Host "已核验的实际 result_path"
 
 New-Item -ItemType Directory `
     -Path "results/postprocess_example" `
