@@ -1,5 +1,7 @@
 # DSP-CAFE-Project
 
+[一维正式队列与归档指南](docs/formal_1d_run.md) · 仅授权指定的 he CUDA 队列，二维正式入口仍关闭。历史 smoke 和 pilot 使用原来的版本。
+
 五人协作复现《Content-Aware Frequency Encoding for Implicit Neural Representations with Fourier-Chebyshev Features》，研究引入 FFT 频域损失后，图像拟合质量和各频段误差如何变化。已完成源码核验、公共数据模块、训练循环与基础评价的小规模验证。
 
 **团队入口**　先读[交接清单](docs/team_handoff.md)、[接口规范](docs/interface_spec.md)和[实验协议](docs/experiment_protocol.md)。当前分支开放 smoke 验证和[有限的一维与二维 pilot](docs/pilot_v1.md)，正式接口待五人评审。

@@ -1,4 +1,4 @@
-# REVIEW ONLY. Formal execution disabled.
+# Approved only via the registered he CUDA queue.
 experiment:
   kind: formal
   experiment_name: f1v1

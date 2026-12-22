@@ -31,7 +31,12 @@ def initial_hash(model):
 
 def run(path):
     request = json.loads((path / "request.json").read_text(encoding="utf-8"))
-    trainer, coords, target = prepare(request["config"])
+    cfg = request["config"]
+    if cfg["experiment"]["kind"] == "formal":
+        require(path.resolve() == Path(cfg["output"]["root"]).resolve(), "Wrong worker path")
+        trainer, coords, target = prepare(cfg, formal_job=request["job_id"])
+    else:
+        trainer, coords, target = prepare(cfg)
     actual = initial_hash(trainer.model)
     receipt = {"initial_state_sha256": actual}
     write_json(path / "receipt.json", receipt)

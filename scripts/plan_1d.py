@@ -1,4 +1,4 @@
-"""Read-only preflight for the locked 30-run cohort. No trainer or worker calls."""
+"""Read-only preflight for the approved 1D cohort. No training calls."""
 import argparse
 import csv
 import json
@@ -67,7 +67,7 @@ def expected():
     require(len(seen) == 30, "Incomplete plan")
 
 
-def audit(queue=QUEUE):
+def audit(queue=QUEUE, *, show=False):
     jobs = read_jobs(queue)
     plans = list(expected())
     require(len(jobs) == len(plans), "Wrong job count")
@@ -85,6 +85,8 @@ def audit(queue=QUEUE):
                 and not job["pair_group"] and job["git_commit"] == jobs[0]["git_commit"],
                 f"Invalid assignment: {key}")
         verify_version(job["git_commit"], Path(path))
+        from scripts.formal_gate import validate_row
+        validate_row(job, cfg)
         actual = yaml.safe_load((ROOT / path).read_text(encoding="utf8"))
         require(json.dumps(actual, sort_keys=True) == json.dumps(cfg, sort_keys=True),
                 f"Template mismatch: {key}")
@@ -112,12 +114,13 @@ def audit(queue=QUEUE):
         require(digest == job["initial_state_sha256"], key)
         if seed == 42:
             require(digest == pilot["initial_state_sha256"], "Pilot mismatch")
-        print("PLAN", key, "he cuda", count, "6000 updates 61 evaluations")
-    print("PASS 30 plans, zero training calls")
+        if show:
+            print("PLAN", key, "he cuda", count, "6000 updates 61 evaluations")
+    print("Validated 30 configurations and initial states")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", required=True, action="store_true")
     parser.parse_args()
-    audit()
+    audit(show=True)

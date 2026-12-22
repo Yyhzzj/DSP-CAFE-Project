@@ -1,4 +1,4 @@
-"""Execute assigned smoke or pilot jobs, leaving the shared queue and Git untouched."""
+"""Execute assigned smoke, pilot or approved 1D jobs, leaving the shared queue and Git untouched."""
 
 import argparse
 import csv
@@ -129,7 +129,13 @@ def check_history(jobs, records):
 
 def preflight(job, jobs, entries, device, records):
     actual = verify_version(job["git_commit"], relative(job["config_path"]).as_posix())
-    cfg = config_for(job, validate=True)
+    cfg = config_for(job)
+    if cfg["experiment"]["kind"] == "formal":
+        from scripts.formal_gate import validate_row
+        require(device == "cuda", "CUDA required")
+        validate_row(job, cfg)
+    else:
+        cfg = config_for(job, validate=True)
     validate_data(job, cfg, entries)
     resolve_device(device)
     group = job["pair_group"]
@@ -207,7 +213,7 @@ def eligible(job, records, retry):
 def launch(path, state, cfg, expected):
     cfg["device"]["device"] = state["device"]
     cfg["output"]["root"] = path.relative_to(ROOT).as_posix()
-    write_json(path / "request.json", {"config": cfg, "expected": expected})
+    write_json(path / "request.json", {"config": cfg, "expected": expected, "job_id": state["job_id"]})
     log = path / "worker.log"
     with log.open("wb") as stream:
         result = subprocess.run([sys.executable, "-B", "-m", "scripts.gpu_worker", str(path)],
@@ -254,7 +260,8 @@ def execute(job, jobs, records, args):
         cfg, meta, expected = preflight(job, jobs, entries, args.device, records)
         state.update(meta, expected_initial_sha256=expected, kind=cfg["experiment"]["kind"])
         if args.dry_run:
-            print("PLAN", job["priority"], job["job_id"], job["config_path"], args.device)
+            print("PLAN", job["priority"], job["job_id"], job["config_path"], args.device,
+                  f"runner=he config_key={state['config_key']}" if state["kind"] == "formal" else "")
             return True
         write_json(path / "job.json", state)
         print("RUN", job["job_id"], flush=True)
@@ -303,6 +310,15 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         jobs = read_jobs(args.jobs)
+        from scripts.formal_gate import QUEUE as formal_queue, verify_source
+        if args.jobs.resolve() == formal_queue:
+            from scripts.plan_1d import audit
+            verify_source(args.jobs, args.manifest, args.runner, args.device)
+            audit()
+            print("Verified approved queue: runner=he device=cuda")
+        else:
+            require(not any(j["job_id"].startswith("f1v1_") for j in jobs),
+                    "Reserved formal IDs require the approved queue")
         if args.job_id:
             require(any(j["job_id"] == args.job_id and j["runner"] == args.runner for j in jobs),
                     "Unknown job_id or different runner")
