@@ -1,6 +1,6 @@
 # 双机预实验 v1 · 不进入正式排名
 
-本分支基于 PR #9。原始双机交接按原版本 d702d1d 和私下交换的两个包完成，保留原始克隆与结果，不用 pilot 替代。为避免误跑，pilot 使用独立清单；默认 experiments/gpu_jobs.csv 中的历史任务仍须使用其固定版本，禁止在此分支直接跑默认队列。
+本分支基于 PR #9。**此版只执行 he 的 10 项。** 二维任务已在 feature/paired-pilot 的 ff18cff 完成，保留下方历史说明。当前 Python 已变化，禁止在此版重跑旧固定任务。原始双机交接按原版本 d702d1d 和私下交换的两个包完成，保留原始克隆与结果，不用 pilot 替代。为避免误跑，pilot 使用独立清单；默认 experiments/gpu_jobs.csv 中的历史任务仍须使用其固定版本，禁止在此分支直接跑默认队列。
 
 ## 蔡雨含 · 已登记的二维预实验
 
@@ -17,11 +17,30 @@ python -B scripts/run_gpu_jobs.py --runner cai --device cuda --jobs experiments/
 
 [配置](../configs/pilot_v1/)统一取 seed 42、Adam 0.001、二维余弦到 0、裁剪 1、300 次更新、每 25 步评价。二维半径切点 1/3、2/3；加权取 1:1:2，mix 0.5，仅为预实验。报告同一步评价 MSE、PSNR、三段贡献、最优步与训练曲线。无权 FFT 在相同权重下与 train_mse 等价，独立训练轨迹可能因浮点差累积而不同。论文对照和正式设置待王添悦及全组确认。
 
-## 何宣仪 · 一维仅配置，尚未开放执行
+## 何宣仪 · 一维 10 项预实验
 
-low 和 mix 各五份 YAML，固定学习率 0.001、Adam、MSE、无调度、暂不裁剪、seed 42、500 步、每 100 步记录。1024 点，1024 Hz，真实时间 n/fs，不含 1 秒端点。分界 10/25 Hz。p1_low 与 p1_mix 只是接口占位。须由何宣仪提供生成模块与数值测试，确认数据 ID、相位和幅值后，由集成方接入 prepare、清单校验和快照。当前 prepare 明确报错，禁止回落到 1 Hz 示例，未登记 he 可执行任务。旧 E5/E6 保留专用入口。
+low 和 mix 各五份 YAML，固定学习率 0.001、Adam、MSE、无调度、暂不裁剪、seed 42、500 步、每 100 步记录。1024 点，1024 Hz，真实时间 n/fs，不含 1 秒端点。分界 10/25 Hz。使用[何宣仪原模块](../signal_data.py)的 signal_low_3hz_v1 和 signal_mix_3_15_40hz_v1。公共入口直接调用 make_1d_signal，源文件和原测试与 2634a7c 一致。旧 E5/E6 保留专用入口。本次不含等能、FFT 或额外种子。
 
-正式候选为两信号 × 五模型 × 42/43/44 三种子，共 30 项，6000 次更新尚待收敛证据。等能控制与层间机制分析单列。公共评价提供整体 MSE 和频段指标；目标峰幅相、残差谱、跨种子聚合及中间层离线分析需另接。待生成模块合入后先提交代码和测试，再以新固定提交和独立任务 ID 登记一维队列。
+[队列](../experiments/pilot_v1_he.csv)固定代码提交 80a7cd6，实际检出包含本清单的 feature/signal-pilot 交付版本。使用独立短路径、cafe_dsp、干净工作区和已初始化子模块。从项目根目录逐行运行，出错即停。确认输出 10 条 PLAN，均为 p1_low 或 p1_mix 后再运行最后一行。只在何宣仪机器执行。
+
+```powershell
+python -B scripts/check_project.py
+python -B scripts/check_data.py --data-id signal_low_3hz_v1
+python -B scripts/check_data.py --data-id signal_mix_3_15_40hz_v1
+python -B -m unittest discover -s tests -p test_signal_data.py -v
+python -B scripts/run_gpu_jobs.py --runner he --jobs experiments/pilot_v1_he.csv --device cuda --dry-run
+python -B scripts/run_gpu_jobs.py --runner he --jobs experiments/pilot_v1_he.csv --device cuda
+```
+
+汇总时仅选本轮 p1 目录。确认 10 行 completed，均 500 步，PSNR 无峰值留空。失败先核查 worker.log 和对应 job.json，使用同一清单追加 --job-id 和 --retry-failed，勿删除状态或改用 smoke。原始结果先保留本机。
+
+```powershell
+$roots = @()
+Import-Csv experiments/pilot_v1_he.csv -Encoding UTF8 | ForEach-Object { $roots += @('--root', "results/gpu_jobs/he/$($_.job_id)") }
+python -B scripts/collect_results.py @roots
+```
+
+正式候选为两信号 × 五模型 × 42/43/44 三种子，共 30 项，6000 次更新尚待收敛证据。等能控制与层间机制分析单列。公共评价提供整体 MSE 和频段指标；目标峰幅相、残差谱、跨种子聚合及中间层离线分析需另接。正式任务必须待全组批准后另行登记。
 
 ## 结果与限制
 
