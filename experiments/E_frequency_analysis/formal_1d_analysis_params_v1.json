@@ -1,0 +1,58 @@
+﻿{
+    "protocol_version":  "formal_1d_analysis_v1",
+    "status":  "frozen",
+    "frozen_at_utc":  "2026-12-22T11:15:02.3943174Z",
+    "frozen_stage":  "after_training_before_formal_analysis",
+    "training_git_commit":  "be1db551e01d3e2f3be484f5676047366ba68151",
+    "analysis_git_commit":  "be1db551e01d3e2f3be484f5676047366ba68151",
+    "manifest":  "experiments/formal_1d_v1.csv",
+    "manifest_sha256":  "5262135bfddbe78e48a1d335aa75c13a88a4754bab04a9466c1329020cd62b11",
+    "summary":  "results/formal_1d_v1.csv",
+    "summary_sha256":  "1b434147d68f7f6afae6c35209578c4c3b82f204a028cf2ae16736a68ba0c4f4",
+    "experiment_kind":  "formal",
+    "expected_runs":  30,
+    "expected_checkpoints":  60,
+    "checkpoints":  [
+                        "best",
+                        "last"
+                    ],
+    "models":  [
+                   "mlp",
+                   "rff",
+                   "rff_chebyshev",
+                   "cafe",
+                   "cafe_plus"
+               ],
+    "data_ids":  [
+                     "signal_low_3hz_v1",
+                     "signal_mix_3_15_40hz_v1"
+                 ],
+    "seeds":  [
+                  42,
+                  43,
+                  44
+              ],
+    "training_steps":  6000,
+    "log_interval":  100,
+    "expected_evaluation_points":  61,
+    "n_samples":  1024,
+    "sample_rate_hz":  1024,
+    "frequency_boundaries_hz":  [
+                                    10,
+                                    25
+                                ],
+    "relative_energy_tol":  1E-12,
+    "phase_min_relative_amplitude":  1E-06,
+    "mse_rtol":  1E-06,
+    "mse_atol":  1E-12,
+    "numeric_atol":  1E-12,
+    "convergence_relative_error":  0.01,
+    "replay_device":  "cuda",
+    "fft_norm":  "ortho",
+    "primary_checkpoint":  "last",
+    "statistic":  "arithmetic_mean_and_sample_sd",
+    "missing_values":  "preserve_undefined",
+    "convergence_rule":  "first_observed_logged_step",
+    "replay_rule":  "math.isclose",
+    "threshold_change_policy":  "no_result_dependent_adjustments"
+}
