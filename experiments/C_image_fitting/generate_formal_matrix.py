@@ -2,13 +2,14 @@
 
 5 models x 3 images x 2 resolutions x 3 seeds x mse = 90 configs,
 plus cafe_plus loss comparison (fft / fft_weighted) = 36 configs.
-Writes YAML configs under configs/formal_2d_v1/ and a manifest CSV.
+Write to a fresh staging directory. Never overwrite the frozen release.
 
 Run from the repo root:
 
-    python -B experiments/C_image_fitting/generate_formal_matrix.py
+    python -B experiments/C_image_fitting/generate_formal_matrix.py results/new_matrix
 """
 
+import argparse
 import csv
 from pathlib import Path
 
@@ -51,7 +52,7 @@ def build_config(model: str, params: dict, data_id: str, data_path: str,
         "model": {"name": model, "input_dim": 2, "output_dim": 3, "params": params},
         "data": {"data_id": data_id, "data_path": data_path,
                  "grid_shape": [resolution, resolution], "normalize": True},
-        "training": {"num_steps": 6000, "learning_rate": 0.02, "optimizer": "adam",
+        "training": {"num_steps": 6000, "learning_rate": 0.001, "eta_min": 1e-5, "optimizer": "adam",
                      "weight_decay": 0.0, "scheduler": "cosine", "grad_clip": 1.0,
                      "log_interval": 200},
         "loss": {"name": loss, "params": loss_params},
@@ -63,9 +64,8 @@ def build_config(model: str, params: dict, data_id: str, data_path: str,
     }
 
 
-def main() -> None:
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    rows = []
+def matrix():
+
     for model, params in MODELS.items():
         for img_key, data_path in IMAGES.items():
             for res in RESOLUTIONS:
@@ -80,26 +80,25 @@ def main() -> None:
                         cfg = build_config(model, params, data_id, data_path,
                                            res, seed, loss, loss_params)
                         fname = f"{job_id}.yaml"
-                        with (CONFIG_DIR / fname).open("w", encoding="utf-8") as f:
-                            f.write("# Formal 2D proposal (kind=formal not yet implemented).\n")
-                            yaml.safe_dump(cfg, f, sort_keys=False, allow_unicode=True)
-                        rows.append({
-                            "job_id": job_id, "model": model, "loss": loss,
-                            "resolution": res, "image": img_key, "data_id": data_id,
-                            "seed": seed, "config": f"configs/formal_2d_v1/{fname}",
-                        })
+                        yield dict(job_id=job_id, model=model, loss=loss, resolution=res,
+                                   image=img_key, data_id=data_id, seed=seed,
+                                   config=f"configs/formal_2d_v1/{fname}"), cfg
 
-    with MANIFEST.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=["job_id", "model", "loss", "resolution",
-                                               "image", "data_id", "seed", "config"])
+
+def generate(dest):
+    dest.mkdir(parents=True, exist_ok=False)
+    rows = []
+    for row, cfg in matrix():
+        with (dest / Path(row["config"]).name).open("x", encoding="utf8", newline="") as f:
+            yaml.safe_dump(cfg, f, sort_keys=False)
+        rows.append(row)
+    with (dest / "manifest.csv").open("x", newline="", encoding="utf8") as f:
+        writer = csv.DictWriter(f, fieldnames=rows[0], lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
-    n_mse = sum(1 for r in rows if r["loss"] == "mse")
-    n_loss = sum(1 for r in rows if r["loss"] != "mse")
-    print(f"Generated {len(rows)} configs ({n_mse} mse + {n_loss} loss-comparison).")
-    print(f"Manifest: {MANIFEST}")
-
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("dest", type=Path)
+    generate(parser.parse_args().dest)

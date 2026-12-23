@@ -44,7 +44,12 @@ def describe(path):
     info = {k: env.get(k) for k in "gpu python torch torchvision numpy pyyaml cuda_build".split()}
     info["kind"] = cfg["experiment"]["kind"]
     if info["kind"] == "formal":
-        require(cfg["experiment"]["task_type"] == "signal", "Formal images not supported")
+        if cfg["experiment"]["task_type"] == "image":
+            from scripts.image_gate import validate_row
+            job = read(path.parent.parent / "job.json")
+            validate_row(job, dict(cfg, output=dict(cfg["output"], root="results")))
+        else:
+            require(cfg["experiment"]["task_type"] == "signal", "Unknown formal task")
     for name in ("peak_allocated_bytes", "peak_reserved_bytes", "wall_time"):
         info[name] = summary.get(name)
     for key in ("device", "trainable_parameters", "total_parameters", "completed_steps", "elapsed_time"):

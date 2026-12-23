@@ -131,7 +131,10 @@ def preflight(job, jobs, entries, device, records):
     actual = verify_version(job["git_commit"], relative(job["config_path"]).as_posix())
     cfg = config_for(job)
     if cfg["experiment"]["kind"] == "formal":
-        from scripts.formal_gate import validate_row
+        if job["job_id"].startswith("f2v1_"):
+            from scripts.image_gate import validate_row
+        else:
+            from scripts.formal_gate import validate_row
         require(device == "cuda", "CUDA required")
         validate_row(job, cfg)
     else:
@@ -147,6 +150,9 @@ def preflight(job, jobs, entries, device, records):
         if job == other or other["status"] == "superseded":
             continue
         paired = group and group == other["pair_group"]
+        if job["job_id"].startswith("f2v1_") and not paired:
+            # Full cohort uniqueness already verified against the frozen matrix.
+            continue
         try:
             spec = config_for(other)
             same = signature(other, spec, device) == key
@@ -261,7 +267,7 @@ def execute(job, jobs, records, args):
         state.update(meta, expected_initial_sha256=expected, kind=cfg["experiment"]["kind"])
         if args.dry_run:
             print("PLAN", job["priority"], job["job_id"], job["config_path"], args.device,
-                  f"runner=he config_key={state['config_key']}" if state["kind"] == "formal" else "")
+                  f"runner={args.runner} config_key={state['config_key']}" if state["kind"] == "formal" else "")
             return True
         write_json(path / "job.json", state)
         print("RUN", job["job_id"], flush=True)
@@ -311,13 +317,18 @@ def main(argv=None):
     try:
         jobs = read_jobs(args.jobs)
         from scripts.formal_gate import QUEUE as formal_queue, verify_source
-        if args.jobs.resolve() == formal_queue:
+        from scripts.image_gate import QUEUES, audit as image_audit
+        if args.jobs.resolve() in QUEUES.values():
+            from scripts.plan_1d import environment
+            image_audit(args.jobs, args.manifest, args.runner, args.device, args.dry_run)
+            print("PREFLIGHT", json.dumps(environment(), sort_keys=True))
+        elif args.jobs.resolve() == formal_queue:
             from scripts.plan_1d import audit
             verify_source(args.jobs, args.manifest, args.runner, args.device)
             audit()
             print("Verified approved queue: runner=he device=cuda")
         else:
-            require(not any(j["job_id"].startswith("f1v1_") for j in jobs),
+            require(not any(j["job_id"].startswith(("f1v1_", "f2v1_")) for j in jobs),
                     "Reserved formal IDs require the approved queue")
         if args.job_id:
             require(any(j["job_id"] == args.job_id and j["runner"] == args.runner for j in jobs),
