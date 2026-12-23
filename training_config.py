@@ -63,7 +63,8 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("Missing output.root")
     if any(type(output[k]) is not bool for k in ("save_checkpoint", "save_images")):
         raise ValueError("Output switches must be boolean")
-    _keys(train, "training", "num_steps learning_rate optimizer weight_decay scheduler grad_clip log_interval")
+    _keys(train, "training", "num_steps learning_rate optimizer weight_decay scheduler grad_clip log_interval",
+          optional=("eta_min",))
     _keys(cfg["device"], "device", "device")
     if exp["kind"] not in ("smoke", "pilot") or exp["task_type"] not in ("image", "signal"):
         raise ValueError("Expected kind=smoke or pilot and task_type=image or signal")
@@ -108,6 +109,11 @@ def validate_config(cfg: dict) -> None:
     for field in ("num_steps", "log_interval"):
         _positive(train[field], field, integer=True)
     _positive(train["learning_rate"], "learning_rate")
+    if "eta_min" in train:
+        floor = train["eta_min"]
+        if (train["scheduler"] != "cosine" or type(floor) not in (int, float)
+                or not 0 <= floor <= train["learning_rate"]):
+            raise ValueError("eta_min requires cosine and 0 <= eta_min <= learning_rate")
     if train["grad_clip"] is not None:
         _positive(train["grad_clip"], "grad_clip")
     decay = train["weight_decay"]

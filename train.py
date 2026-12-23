@@ -71,7 +71,7 @@ def prepare(cfg: dict, *, formal_job: str | None = None) -> tuple[Trainer, Tenso
     scheduler = None
     if training["scheduler"] == "cosine":
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-            optimizer, T_max=training["num_steps"], eta_min=0.0
+            optimizer, T_max=training["num_steps"], eta_min=training.get("eta_min", 0.0)
         )
     trainer = Trainer(model, optimizer, criterion, cfg, scheduler)
     trainer.formal_job = formal_job
