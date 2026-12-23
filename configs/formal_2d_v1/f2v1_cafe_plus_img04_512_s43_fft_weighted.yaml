@@ -1,0 +1,56 @@
+# Formal 2D proposal (kind=formal not yet implemented).
+experiment:
+  kind: formal
+  experiment_name: f2v1_cafe_plus
+  seed: 43
+  task_type: image
+model:
+  name: cafe_plus
+  input_dim: 2
+  output_dim: 3
+  params:
+    rff_mapping_size: 88
+    rff_scale: 30.0
+    cheb_order: 30
+    num_branches: 3
+    hidden_features: 236
+    hidden_layers: 1
+data:
+  data_id: formal_img04
+  data_path: third_party/CAFE/data/04.png
+  grid_shape:
+  - 512
+  - 512
+  normalize: true
+training:
+  num_steps: 6000
+  learning_rate: 0.02
+  optimizer: adam
+  weight_decay: 0.0
+  scheduler: cosine
+  grad_clip: 1.0
+  log_interval: 200
+loss:
+  name: fft_weighted
+  params:
+    band_weights:
+      low: 1.0
+      mid: 1.0
+      high: 2.0
+    mix: 0.5
+evaluation:
+  metrics:
+  - mse
+  - psnr
+  reference_peak: null
+  frequency:
+    boundaries:
+    - 0.3333333333333333
+    - 0.6666666666666666
+    relative_energy_tol: 1.0e-12
+output:
+  root: results
+  save_checkpoint: true
+  save_images: true
+device:
+  device: cuda

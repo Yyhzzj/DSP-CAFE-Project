@@ -1,0 +1,47 @@
+# Formal 2D proposal (kind=formal not yet implemented).
+experiment:
+  kind: formal
+  experiment_name: f2v1_mlp
+  seed: 42
+  task_type: image
+model:
+  name: mlp
+  input_dim: 2
+  output_dim: 3
+  params:
+    hidden_features: 272
+    hidden_layers: 4
+data:
+  data_id: formal_pepper
+  data_path: third_party/CAFE/data/pepper.tiff
+  grid_shape:
+  - 256
+  - 256
+  normalize: true
+training:
+  num_steps: 6000
+  learning_rate: 0.02
+  optimizer: adam
+  weight_decay: 0.0
+  scheduler: cosine
+  grad_clip: 1.0
+  log_interval: 200
+loss:
+  name: mse
+  params: {}
+evaluation:
+  metrics:
+  - mse
+  - psnr
+  reference_peak: null
+  frequency:
+    boundaries:
+    - 0.3333333333333333
+    - 0.6666666666666666
+    relative_energy_tol: 1.0e-12
+output:
+  root: results
+  save_checkpoint: true
+  save_images: true
+device:
+  device: cuda
