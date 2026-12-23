@@ -1,4 +1,3 @@
-# Formal 2D proposal (kind=formal not yet implemented).
 experiment:
   kind: formal
   experiment_name: f2v1_rff_chebyshev
@@ -23,7 +22,8 @@ data:
   normalize: true
 training:
   num_steps: 6000
-  learning_rate: 0.02
+  learning_rate: 0.001
+  eta_min: 1.0e-05
   optimizer: adam
   weight_decay: 0.0
   scheduler: cosine

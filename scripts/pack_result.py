@@ -16,7 +16,7 @@ from scripts.check_data import ROOT, identifier, require
 from scripts.collect_results import describe
 
 
-def pack(run, output):
+def pack(run, output, *, include_energy=False):
     run = run.resolve()
     attempt = run.parent.parent
     metadata = attempt / "job.json"
@@ -36,12 +36,18 @@ def pack(run, output):
         names.extend(["best_model.pth", "last_model.pth"])
     if cfg["output"]["save_images"] and details["task_type"] == "image":
         names.extend(["reconstruction.png", "residual.png"])
+    energy = None
+    if (include_energy or details["kind"] == "formal") and details["task_type"] == "image":
+        from scripts.image_energy_log import energy_csv
+        energy = energy_csv(run, cfg)
     files = [metadata, *(run / name for name in names)]
     for file in files:
         require(file.is_file() and file.resolve().is_relative_to(attempt), f"Missing/unsafe {file}")
     output.mkdir(parents=True, exist_ok=True)
     path = output / f"{job['job_id']}__{run.name}.zip"
     with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_DEFLATED) as archive:
+        if energy is not None:
+            archive.writestr(f"{run.parent.name}/{run.name}/band_energy.csv", energy)
         for file in files:
             archive.write(file, file.relative_to(attempt))
     with path.open("rb") as stream:

@@ -48,6 +48,9 @@ def read_attempt(root):
 def validate_attempt(cfg, key):
     """Require an active scheduler record, canonical config and verified code pin."""
     from scripts.run_gpu_jobs import read_jobs, verify_version, signature
+    if key.startswith("f2v1_"):
+        from scripts.image_gate import attempt
+        return attempt(cfg, key)
     verify_source(QUEUE, DEFAULT, "he", cfg["device"]["device"])
     job, = [j for j in read_jobs(QUEUE) if j["job_id"] == key]
     root = cfg["output"]["root"]
@@ -76,12 +79,29 @@ def check_runtime(trainer, coords, target):
             and all(t.dtype == torch.float32 and t.is_cuda
                     for t in (coords, target, *model.parameters(), *model.buffers())),
             "Formal training requires CUDA FP32 without AMP")
-    x, y = make_1d_signal(**trainer.data, device=coords.device)
+    if trainer.task == "image":
+        from train import smoke_data
+        x, y = smoke_data(trainer.config, coords.device)
+    else:
+        x, y = make_1d_signal(**trainer.data, device=coords.device)
     require(torch.equal(coords, x) and torch.equal(target, y)
             and initial_hash(model) == job["initial_state_sha256"], "Data or initial state mismatch")
+    schedule_ok = trainer.scheduler is None and type(trainer.criterion) is torch.nn.MSELoss
+    if trainer.task == "image":
+        from losses import build_loss
+        expected = build_loss(**trainer.config["loss"], task_type="image", data=trainer.data,
+                              evaluation=trainer.config["evaluation"]).to(coords.device)
+        scheduler = trainer.scheduler
+        schedule_ok = (type(scheduler) is torch.optim.lr_scheduler.CosineAnnealingLR
+                       and scheduler.T_max == 6000 and scheduler.eta_min == 1e-5
+                       and scheduler.last_epoch == 0 and trainer.options["grad_clip"] == 1
+                       and type(trainer.criterion) is type(expected)
+                       and getattr(expected, "mix", None) == getattr(trainer.criterion, "mix", None)
+                       and all(torch.equal(t, trainer.criterion.state_dict()[k])
+                               for k, t in expected.state_dict().items()))
     require(type(trainer.optimizer) is torch.optim.Adam and not trainer.optimizer.state
             and all(g["lr"] == 0.001 and g["weight_decay"] == 0 for g in trainer.optimizer.param_groups)
-            and trainer.scheduler is None and type(trainer.criterion) is torch.nn.MSELoss,
+            and schedule_ok,
             "Unexpected optimizer or loss")
     return dict(environment(), job_id=job["job_id"], initial_state_sha256=job["initial_state_sha256"],
                 model_dtype=str(next(model.parameters()).dtype), target_dtype=str(target.dtype),
